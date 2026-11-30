@@ -5,16 +5,11 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.cache.CacheManager;
-import org.springframework.context.annotation.Bean;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.JsonNode;
@@ -35,7 +30,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @EnabledIfEnvironmentVariable(named = "WEEK13_TEST_JDBC_URL", matches = "jdbc:postgresql:.*")
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "spring.security.user.name=week13-admin", "spring.security.user.password=integration-only",
+        "hotel.auth.receptionist.username=week13-clerk", "hotel.auth.receptionist.password=integration-only"
+})
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class Week13PostgresTest {
     private static final String MERGED_CHANGELOG = "db.changelog-master.yaml";
@@ -49,16 +47,6 @@ class Week13PostgresTest {
     @LocalServerPort int port;
     @Autowired JdbcTemplate db;
     @Autowired CacheManager cache;
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class Users {
-        @Bean
-        UserDetailsService testUsers() {
-            return new InMemoryUserDetailsManager(
-                    User.withUsername("week13-admin").password("{noop}integration-only").roles("ADMIN").build(),
-                    User.withUsername("week13-clerk").password("{noop}integration-only").roles("USER").build());
-        }
-    }
 
     @DynamicPropertySource
     static void postgres(DynamicPropertyRegistry properties) throws Exception {

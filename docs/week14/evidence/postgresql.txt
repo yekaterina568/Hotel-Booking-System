@@ -1,0 +1,14 @@
+postgresql_version
+17.12
+(1 row)
+conname | definition
+excl_bookings_room_no_overlap | EXCLUDE USING gist (room_id WITH =, tstzrange(expected_arrival, expected_departure, '[)'::text) WITH &&) WHERE ((state = ANY (ARRAY['CONFIRMED'::booking_state_enum, 'CHECKEDIN'::booking_state_enum])))
+(1 row)
+room_number | cleaning_state | state | expected_arrival | expected_departure
+303 | DIRTY | CHECKEDOUT | 2026-11-30 14:00:00+05 | 2026-12-03 12:00:00+05
+304 | CLEANED | CONFIRMED | 2026-11-30 14:00:00+05 | 2026-12-01 12:00:00+05
+(2 rows)
+room_number | previous_state | new_state
+303 | CONFIRMED | CHECKEDIN
+303 | CHECKEDIN | CHECKEDOUT
+(2 rows)

@@ -19,11 +19,8 @@ function clearCredentials() {
 }
 
 function authorizationHeader(credentials) {
-  try {
-    return `Basic ${btoa(`${credentials.username}:${credentials.password}`)}`;
-  } catch {
-    throw new Error('The username or password is incorrect.');
-  }
+  const bytes = new TextEncoder().encode(`${credentials.username}:${credentials.password}`);
+  return `Basic ${btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''))}`;
 }
 
 async function authenticatedFetch(url, options = {}, credentials = getCredentials()) {
@@ -61,12 +58,21 @@ async function authenticate(username, password) {
   return credentials;
 }
 
+async function getAccount(credentials) {
+  const response = await authenticatedFetch(`${API_BASE_URL}/auth/me`, {
+    signal: AbortSignal.timeout(10000)
+  }, credentials);
+  if (!response.ok) throw new Error('Could not verify your account.');
+  return response.json();
+}
+
 window.hotelAuth = {
   getCredentials,
   setCredentials,
   clearCredentials,
   fetch: authenticatedFetch,
-  authenticate
+  authenticate,
+  getAccount
 };
 
 // Профили операторов (имя и должность) — дизайн экрана входа от Аружан.
@@ -132,6 +138,20 @@ if (authScreen) {
     setAuthMessage('');
   }
 
+  async function enterWorkspace(credentials, profile) {
+    const account = await getAccount(credentials);
+    if (account.roles.includes('ADMIN')) {
+      if (profile) saveOperatorProfile({ ...profile, username: credentials.username });
+      showFrontDeskApp();
+      window.dispatchEvent(new Event('hotel-authenticated'));
+    } else if (account.roles.includes('RECEPTIONIST')) {
+      location.replace('reception.html');
+    } else {
+      clearCredentials();
+      showFrontDeskLogin('This account does not have access to the Front Desk.');
+    }
+  }
+
   async function signIn(form, username, password, profile) {
     const submit = form.querySelector('button[type="submit"]');
     const label = submit.textContent;
@@ -141,10 +161,8 @@ if (authScreen) {
 
     try {
       const credentials = await authenticate(username, password);
-      if (profile) saveOperatorProfile({ ...profile, username: credentials.username });
       form.reset();
-      showFrontDeskApp();
-      window.dispatchEvent(new Event('hotel-authenticated'));
+      await enterWorkspace(credentials, profile);
     } catch (error) {
       setAuthMessage(error.message || 'Could not sign in.');
     } finally {
@@ -183,6 +201,6 @@ if (authScreen) {
 
   window.addEventListener('hotel-auth-required', () => showFrontDeskLogin('Sign in again to continue.'));
 
-  if (getCredentials()) showFrontDeskApp();
+  if (getCredentials()) enterWorkspace(getCredentials()).catch(error => showFrontDeskLogin(error.message));
   else showFrontDeskLogin();
 }
