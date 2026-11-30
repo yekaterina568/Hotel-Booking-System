@@ -43,5 +43,12 @@ server:
     include-message: always
 
 hotel:
+  auth:
+    receptionist:
+      username: ${HOTEL_RECEPTIONIST_USERNAME:}
+      password: ${HOTEL_RECEPTIONIST_PASSWORD:}
+    guest:
+      username: ${HOTEL_GUEST_USERNAME:}
+      password: ${HOTEL_GUEST_PASSWORD:}
   reporting-zone: ${HOTEL_REPORTING_ZONE:Asia/Almaty}
   frontend-origins: ${HOTEL_FRONTEND_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}

@@ -32,6 +32,7 @@ public class BookingController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public BookingDto create(@RequestBody BookingEntity booking) {
+        booking.setBookingId(null);
         return bookingService.create(booking);
     }
 
