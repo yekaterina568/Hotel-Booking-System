@@ -139,6 +139,29 @@
               </div>
             </form>
             <div id="registrationMsg"></div>
+
+            <div class="panel-subsection">
+              <h3>Personal Account Login</h3>
+              <p class="panel-desc">Give a registered guest a login for the personal account: bookings, cancellations, profile and reviews. The guest can change the password later.</p>
+              <form id="guestLoginForm" class="reg-form-grid">
+                <div class="field-group full-row">
+                  <label for="loginGuestPassport">Guest Passport</label>
+                  <input type="text" id="loginGuestPassport" placeholder="Passport of a registered guest" maxlength="20" autocomplete="off" required />
+                </div>
+                <div class="field-group">
+                  <label for="loginGuestUsername">Login</label>
+                  <input type="text" id="loginGuestUsername" placeholder="3–50 latin letters, digits . _ -" maxlength="50" autocomplete="off" required />
+                </div>
+                <div class="field-group">
+                  <label for="loginGuestPassword">Password</label>
+                  <input type="password" id="loginGuestPassword" placeholder="8+ characters, a letter and a digit" maxlength="72" autocomplete="new-password" required />
+                </div>
+                <div class="full-row">
+                  <button type="submit" id="guestLoginSubmitBtn" class="btn btn-primary">Create Login</button>
+                </div>
+              </form>
+              <div id="guestLoginMsg"></div>
+            </div>
           </div>
         </section>
 

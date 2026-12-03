@@ -160,6 +160,9 @@ if (registrationForm) {
         regMsg.textContent = `✓ Guest ${created.firstName} ${created.lastName} (Passport: ${created.passportNum}) registered in Database!`;
         regMsg.className = 'msg success';
         registrationForm.reset();
+        // The new guest can get a personal-account login right away
+        const loginPassport = document.getElementById('loginGuestPassport');
+        if (loginPassport) loginPassport.value = created.passportNum;
         loadPriorityQueue();
       } else {
         regMsg.textContent = `❌ Registration failed (${response.status}): ${await readError(response, 'Check the entered data.')}`;
@@ -171,6 +174,44 @@ if (registrationForm) {
     } finally {
       btn.disabled = false;
       btn.textContent = 'Register Guest';
+    }
+  });
+}
+
+// 1a. Логин личного кабинета для зарегистрированного гостя (POST /api/guest-accounts)
+const guestLoginForm = document.getElementById('guestLoginForm');
+if (guestLoginForm) {
+  guestLoginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const passportNum = document.getElementById('loginGuestPassport').value.trim().toUpperCase();
+    const username = document.getElementById('loginGuestUsername').value.trim();
+    const password = document.getElementById('loginGuestPassword').value;
+    const msg = document.getElementById('guestLoginMsg');
+    const btn = document.getElementById('guestLoginSubmitBtn');
+
+    btn.disabled = true;
+    btn.textContent = 'Creating...';
+    try {
+      const response = await hotelAuth.fetch(`${API_BASE_URL}/guest-accounts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passportNum, username, password })
+      });
+      if (response.ok) {
+        const profile = await response.json();
+        msg.textContent = `✓ ${profile.firstName} ${profile.lastName} can now sign in to the personal account as "${profile.username}".`;
+        msg.className = 'msg success';
+        guestLoginForm.reset();
+      } else {
+        msg.textContent = `❌ Could not create the login (${response.status}): ${await readError(response, 'Check the entered data.')}`;
+        msg.className = 'msg error';
+      }
+    } catch (err) {
+      msg.textContent = '❌ Server connection error. Make sure Spring Boot is running on port 8080.';
+      msg.className = 'msg error';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Create Login';
     }
   });
 }
