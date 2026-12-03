@@ -13,7 +13,7 @@ window.fetch = (url, options = {}) => {
   return originalFetch(url, options);
 };
 
-// База зарегистрированных операторов Front-Desk (сохраняется в localStorage)
+// База зарегистрированных операторов Front-Desk
 const DEFAULT_OPERATORS = [
   { username: 'admin', password: '1234', fullName: 'System Administrator', role: 'Front-Desk Admin' }
 ];
@@ -26,7 +26,6 @@ function saveOperators(list) {
   localStorage.setItem('pms_operators', JSON.stringify(list));
 }
 
-// Управление экраном входа / регистрации оператора
 function checkOperatorSession() {
   const activeUser = JSON.parse(sessionStorage.getItem('pms_active_operator'));
   const authScreen = document.getElementById('authScreen');
@@ -47,7 +46,6 @@ function checkOperatorSession() {
   }
 }
 
-// Переключение вкладок Sign In / Register на стартовом экране
 document.getElementById('tabLoginBtn').addEventListener('click', () => {
   document.getElementById('tabLoginBtn').classList.add('active');
   document.getElementById('tabRegisterBtn').classList.remove('active');
@@ -66,7 +64,6 @@ document.getElementById('tabRegisterBtn').addEventListener('click', () => {
   document.getElementById('authMsg').className = '';
 });
 
-// Регистрация нового Front-Desk оператора
 document.getElementById('operatorRegisterForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const fullName = document.getElementById('regOpFullName').value.trim();
@@ -90,7 +87,6 @@ document.getElementById('operatorRegisterForm').addEventListener('submit', (e) =
   checkOperatorSession();
 });
 
-// Вход существующего Front-Desk оператора
 document.getElementById('operatorLoginForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const username = document.getElementById('loginUsername').value.trim();
@@ -113,13 +109,12 @@ document.getElementById('operatorLoginForm').addEventListener('submit', (e) => {
   checkOperatorSession();
 });
 
-// Выход из аккаунта (Sign out)
 document.getElementById('logoutBtn').addEventListener('click', () => {
   sessionStorage.removeItem('pms_active_operator');
   checkOperatorSession();
 });
 
-// Стартовые отзывы об отеле в стиле 2GIS
+// Стартовые отзывы об отеле в стиле 2GIS (разные оценки для демонстрации фильтра)
 const DEFAULT_REVIEWS = [
   {
     id: 1,
@@ -148,11 +143,25 @@ const DEFAULT_REVIEWS = [
     rating: 5,
     date: 'Nov 15, 2026',
     comment: 'Останавливался в командировке. Стабильный Wi-Fi, тишина в номерах и оперативное решение любых вопросов.'
+  },
+  {
+    id: 5,
+    author: 'Timur Nurlanov',
+    rating: 3,
+    date: 'Nov 10, 2026',
+    comment: 'Сам номер хороший, но в час пик пришлось подождать свободное место на парковке перед отелем.'
   }
 ];
 
 let hotelReviews = JSON.parse(localStorage.getItem('grand_almaty_2gis_reviews')) || DEFAULT_REVIEWS;
 let selectedRating = 5;
+let reviewStarFilter = 'all';
+let reviewSearchQuery = '';
+let reviewSortMode = 'newest';
+
+// Состояния данных таблиц для живой фильтрации в интерфейсе
+let cachedQueueData = [];
+let cachedRefundsData = [];
 
 // Переключение разделов портала
 function switchTab(tabName) {
@@ -266,7 +275,45 @@ if (bookingForm) {
   });
 }
 
-// Очередь раннего заселения
+// Отрисовка и фильтрация очереди раннего заселения
+function renderPriorityQueueTable(filterText = '') {
+  const tbody = document.getElementById('queueTbody');
+  tbody.innerHTML = '';
+  const query = filterText.trim().toLowerCase();
+
+  const filtered = cachedQueueData.filter(b =>
+    String(b.booking_id).includes(query) ||
+    b.full_name.toLowerCase().includes(query) ||
+    String(b.room_number).includes(query)
+  );
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#888;">No matching arrivals found.</td></tr>';
+    return;
+  }
+
+  filtered.forEach(b => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>#${b.booking_id}</td>
+      <td>${b.full_name}</td>
+      <td><strong>No. ${b.room_number}</strong></td>
+      <td>${b.expected_arrival}</td>
+      <td><span class="badge badge-cleaned">${b.cleaning_status}</span></td>
+      <td class="text-right">
+        <button class="btn-assign" onclick="autoAssign(${b.booking_id}, ${b.room_number})">
+          Auto Check-in
+        </button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+document.getElementById('queueSearchInput').addEventListener('input', (e) => {
+  renderPriorityQueueTable(e.target.value);
+});
+
 async function loadPriorityQueue() {
   const tbody = document.getElementById('queueTbody');
   tbody.innerHTML = '';
@@ -285,7 +332,7 @@ async function loadPriorityQueue() {
         guestsResponse.json()
       ]);
 
-      const queueData = bookings
+      cachedQueueData = bookings
         .filter(booking => booking.state === 'CONFIRMED')
         .map(booking => {
           const room = rooms.find(item => item.roomId === booking.roomId);
@@ -302,27 +349,7 @@ async function loadPriorityQueue() {
         })
         .filter(Boolean);
 
-      if (queueData.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#888;">No confirmed arrivals ready for check-in.</td></tr>';
-        return;
-      }
-
-      queueData.forEach(b => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td>#${b.booking_id}</td>
-          <td>${b.full_name}</td>
-          <td><strong>No. ${b.room_number}</strong></td>
-          <td>${b.expected_arrival}</td>
-          <td><span class="badge badge-cleaned">${b.cleaning_status}</span></td>
-          <td class="text-right">
-            <button class="btn-assign" onclick="autoAssign(${b.booking_id}, ${b.room_number})">
-              Auto Check-in
-            </button>
-          </td>
-        `;
-        tbody.appendChild(tr);
-      });
+      renderPriorityQueueTable(document.getElementById('queueSearchInput').value);
       return;
     }
   } catch (err) {
@@ -385,7 +412,51 @@ document.getElementById('validateBtn').addEventListener('click', async () => {
   msg.className = 'msg error';
 });
 
-// Возвраты (Refunds)
+// Отрисовка и фильтрация таблицы возвратов (Refunds)
+function renderRefundsTable(filterText = '') {
+  const tbody = document.getElementById('refundsTbody');
+  tbody.innerHTML = '';
+  const query = filterText.trim().toLowerCase();
+
+  const filtered = cachedRefundsData.filter(r => {
+    const bId = String(r.booking?.bookingId ?? r.bookingId ?? r.booking_id ?? '');
+    const reason = String(r.refundReason ?? r.refund_reason ?? '').toLowerCase();
+    return bId.includes(query) || reason.includes(query);
+  });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#888;">No matching refunds found.</td></tr>';
+    return;
+  }
+
+  filtered.forEach(r => {
+    const id = r.refundId ?? r.refund_id;
+    const bId = r.booking?.bookingId ?? r.bookingId ?? r.booking_id;
+    const amt = r.amount;
+    const reason = r.refundReason ?? r.refund_reason;
+    const st = r.state ?? r.status ?? 'COMPLETED';
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>#${id}</td>
+      <td>#${bId}</td>
+      <td>$${amt}</td>
+      <td>${reason}</td>
+      <td><span class="badge badge-cleaned">${st}</span></td>
+      <td class="text-right">
+        <button class="btn btn-danger" style="padding: 4px 10px; font-size: 12px;" onclick="cancelRefund(${id})">
+          Cancel
+        </button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+document.getElementById('refundSearchInput').addEventListener('input', (e) => {
+  renderRefundsTable(e.target.value);
+});
+
 async function loadRefunds() {
   const tbody = document.getElementById('refundsTbody');
   tbody.innerHTML = '';
@@ -393,35 +464,8 @@ async function loadRefunds() {
   try {
     const response = await fetch(`${API_BASE_URL}/refunds`);
     if (response.ok) {
-      const refundsData = await response.json();
-
-      if (refundsData.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#888;">No refunds found in database.</td></tr>';
-        return;
-      }
-
-      refundsData.forEach(r => {
-        const id = r.refundId ?? r.refund_id;
-        const bId = r.booking?.bookingId ?? r.bookingId ?? r.booking_id;
-        const amt = r.amount;
-        const reason = r.refundReason ?? r.refund_reason;
-        const st = r.state ?? r.status ?? 'COMPLETED';
-
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td>#${id}</td>
-          <td>#${bId}</td>
-          <td>$${amt}</td>
-          <td>${reason}</td>
-          <td><span class="badge badge-cleaned">${st}</span></td>
-          <td class="text-right">
-            <button class="btn btn-danger" style="padding: 4px 10px; font-size: 12px;" onclick="cancelRefund(${id})">
-              Cancel
-            </button>
-          </td>
-        `;
-        tbody.appendChild(tr);
-      });
+      cachedRefundsData = await response.json();
+      renderRefundsTable(document.getElementById('refundSearchInput').value);
       return;
     }
   } catch (err) {
@@ -493,7 +537,7 @@ async function cancelRefund(refundId) {
   refundMsg.className = 'msg error';
 }
 
-// 2GIS Отзывы и рейтинг об отеле
+// 2GIS Отзывы, рейтинг и ФИЛЬТРАЦИЯ фидбэка
 function renderReviews() {
   const listEl = document.getElementById('reviewsList');
   const avgEl = document.getElementById('gisAvgScore');
@@ -502,6 +546,7 @@ function renderReviews() {
 
   if (!listEl) return;
 
+  // Общий рейтинг считается по всем отзывам отеля
   const total = hotelReviews.length;
   const sum = hotelReviews.reduce((acc, r) => acc + r.rating, 0);
   const avg = total > 0 ? (sum / total).toFixed(1) : '5.0';
@@ -524,8 +569,37 @@ function renderReviews() {
     `;
   }
 
+  // Применяем фильтр по звёздам и поиск по тексту
+  let filteredReviews = hotelReviews.filter(rev => {
+    const matchesStar =
+      reviewStarFilter === 'all' ||
+      (reviewStarFilter === '5' && rev.rating === 5) ||
+      (reviewStarFilter === '4' && rev.rating === 4) ||
+      (reviewStarFilter === 'low' && rev.rating <= 3);
+
+    const q = reviewSearchQuery.trim().toLowerCase();
+    const matchesText =
+      !q ||
+      rev.author.toLowerCase().includes(q) ||
+      rev.comment.toLowerCase().includes(q);
+
+    return matchesStar && matchesText;
+  });
+
+  // Сортировка отзывов
+  if (reviewSortMode === 'highest') {
+    filteredReviews = [...filteredReviews].sort((a, b) => b.rating - a.rating);
+  } else if (reviewSortMode === 'lowest') {
+    filteredReviews = [...filteredReviews].sort((a, b) => a.rating - b.rating);
+  }
+
   listEl.innerHTML = '';
-  hotelReviews.forEach(rev => {
+  if (filteredReviews.length === 0) {
+    listEl.innerHTML = '<div class="review-item" style="text-align:center; color:#6b7280;">No reviews match the selected filter.</div>';
+    return;
+  }
+
+  filteredReviews.forEach(rev => {
     const initials = rev.author.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
     const starsStr = '★'.repeat(rev.rating) + '☆'.repeat(5 - rev.rating);
 
@@ -547,6 +621,28 @@ function renderReviews() {
     listEl.appendChild(item);
   });
 }
+
+// Обработчики кнопок фильтра по звёздам (All / 5★ / 4★ / 3★ & below)
+document.querySelectorAll('#reviewRatingFilters .filter-pill').forEach(pill => {
+  pill.addEventListener('click', () => {
+    reviewStarFilter = pill.dataset.star;
+    document.querySelectorAll('#reviewRatingFilters .filter-pill').forEach(p => {
+      p.classList.toggle('active', p === pill);
+    });
+    renderReviews();
+  });
+});
+
+// Обработчики поиска и сортировки в отзывах
+document.getElementById('reviewSearchInput').addEventListener('input', (e) => {
+  reviewSearchQuery = e.target.value;
+  renderReviews();
+});
+
+document.getElementById('reviewSortSelect').addEventListener('change', (e) => {
+  reviewSortMode = e.target.value;
+  renderReviews();
+});
 
 document.querySelectorAll('.star-btn').forEach(btn => {
   btn.addEventListener('click', () => {

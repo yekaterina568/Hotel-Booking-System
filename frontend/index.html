@@ -63,7 +63,7 @@
     </div>
   </div>
 
-  <!-- Main Application Layout (Shown after login/registration) -->
+  <!-- Main Application Layout -->
   <div id="appLayout" class="app-layout" style="display: none;">
     <aside class="sidebar">
       <div class="brand">
@@ -152,7 +152,7 @@
           </div>
         </section>
 
-        <!-- Section 2: Priority Queue -->
+        <!-- Section 2: Priority Queue with Filter -->
         <section id="priority-queue-section" class="panel">
           <div class="panel-header">
             <div>
@@ -160,6 +160,12 @@
               <p class="panel-desc">Confirmed reservations matched with inspected and cleaned rooms ready for immediate check-in.</p>
             </div>
             <span class="badge-neutral">Auto-Matched</span>
+          </div>
+
+          <div class="filter-toolbar">
+            <div class="filter-controls" style="max-width: 100%; width: 100%;">
+              <input type="text" id="queueSearchInput" placeholder="Filter queue by guest name, booking # or room number..." />
+            </div>
           </div>
 
           <div class="table-container">
@@ -179,7 +185,7 @@
           </div>
         </section>
 
-        <!-- Section 3: Refund Processing -->
+        <!-- Section 3: Refund Processing with Filter -->
         <section id="refunds-section" class="panel" style="display: none;">
           <div class="panel-header">
             <div>
@@ -209,6 +215,12 @@
             <div id="refundMsg"></div>
           </div>
 
+          <div class="filter-toolbar">
+            <div class="filter-controls" style="max-width: 100%; width: 100%;">
+              <input type="text" id="refundSearchInput" placeholder="Search refunds by Booking ID or reason..." />
+            </div>
+          </div>
+
           <div class="table-container">
             <table id="refundsTable">
               <thead>
@@ -226,7 +238,7 @@
           </div>
         </section>
 
-        <!-- Section 4: 2GIS Hotel Feedback & Rating -->
+        <!-- Section 4: 2GIS Hotel Feedback & Rating with Filters -->
         <section id="reviews-section" class="panel" style="display: none;">
           <div class="gis-header-card">
             <div class="gis-hotel-meta">
@@ -239,7 +251,7 @@
               <div class="gis-big-rating">
                 <div id="gisAvgScore" class="gis-score-num">4.8</div>
                 <div class="gis-stars-row">★★★★★</div>
-                <div id="gisTotalCount" class="gis-count-label">4 reviews on 2GIS</div>
+                <div id="gisTotalCount" class="gis-count-label">5 reviews on 2GIS</div>
               </div>
               <div id="gisBarsContainer" class="gis-bars"></div>
             </div>
@@ -270,6 +282,24 @@
               </div>
             </form>
             <div id="reviewMsg"></div>
+          </div>
+
+          <!-- 2GIS Feedback Filter & Sort Bar -->
+          <div class="filter-toolbar">
+            <div class="filter-pills" id="reviewRatingFilters">
+              <button type="button" class="filter-pill active" data-star="all">All Reviews</button>
+              <button type="button" class="filter-pill" data-star="5">5 ★</button>
+              <button type="button" class="filter-pill" data-star="4">4 ★</button>
+              <button type="button" class="filter-pill" data-star="low">3 ★ & below</button>
+            </div>
+            <div class="filter-controls">
+              <input type="text" id="reviewSearchInput" placeholder="Search in reviews..." />
+              <select id="reviewSortSelect">
+                <option value="newest">Newest first</option>
+                <option value="highest">Highest rating</option>
+                <option value="lowest">Lowest rating</option>
+              </select>
+            </div>
           </div>
 
           <div id="reviewsList" class="reviews-list"></div>
