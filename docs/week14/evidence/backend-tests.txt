@@ -1,0 +1,10 @@
+Baseline origin/main ed9c56c (Java 26.0.2.1, PostgreSQL 17.12)
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.434 s -- in com.hotelbooking.admin.Week13PostgresTest
+[INFO] Tests run: 121, Failures: 0, Errors: 0, Skipped: 1
+[INFO] BUILD SUCCESS
+
+Week 14 feature (Java 26.0.2.1, PostgreSQL 17.12)
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.587 s -- in com.hotelbooking.admin.Week13PostgresTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.546 s -- in com.hotelbooking.reception.ReceptionPostgresTest
+[INFO] Tests run: 131, Failures: 0, Errors: 0, Skipped: 1
+[INFO] BUILD SUCCESS

@@ -2,13 +2,16 @@ package com.hotelbooking.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
+@EnableWebSecurity
 public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -16,7 +19,16 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated())
+                .authorizeHttpRequests(authorize -> authorize
+                        .requestMatchers(HttpMethod.GET, "/api/auth/check", "/api/auth/me").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/reception/**",
+                                "/api/rooms", "/api/rooms/*", "/api/bookings/*",
+                                "/api/bookings/*/refund/quote").hasAnyRole("ADMIN", "RECEPTIONIST")
+                        .requestMatchers(HttpMethod.POST, "/api/guests", "/api/bookings",
+                                "/api/bookings/*/check-in", "/api/bookings/*/check-out",
+                                "/api/bookings/*/extend", "/api/bookings/*/cancel",
+                                "/api/bookings/*/refund").hasAnyRole("ADMIN", "RECEPTIONIST")
+                        .anyRequest().hasRole("ADMIN"))
                 .httpBasic(Customizer.withDefaults())
                 .build();
     }

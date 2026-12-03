@@ -1,0 +1,9 @@
+Chromium 158.0.8127.88
+PASS Receptionist sign-in redirects from the existing Front Desk and loads a PostgreSQL-backed week.
+PASS Calendar periods, sticky room labels, combined filters, empty periods, network retry, and booking details.
+PASS Keyboard booking, prefilled room and dates, guest registration, timezone-safe write, extension, and live refresh.
+PASS A competing database-backed booking returned HTTP 409 in the calendar form.
+PASS Overview, arrivals, overdue departures, check-in, checkout, cleaning and availability, reservation and guest search.
+PASS Guest and anonymous staff API access denied; receptionist cannot access reports, hotel deletion, pricing, or staff administration.
+PASS Administrator can open the calendar, and the existing Dashboard and Reports load.
+PASS Desktop and 390px mobile layouts, contained horizontal scroll, mobile form, and zero uncaught JavaScript errors.

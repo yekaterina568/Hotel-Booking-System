@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Receptionist Panel · Hotel Management</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="reception.css">
+  <script defer src="auth.js"></script>
+  <script defer src="reception.js"></script>
+</head>
+<body class="reception-page">
+  <main id="reception-sign-in" class="auth-page">
+    <section class="auth-panel panel">
+      <h1>Receptionist sign-in</h1>
+      <p class="panel-desc">Use your receptionist or administrator account.</p>
+      <form id="reception-login">
+        <label>Username <input name="username" autocomplete="username" required></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="reception-button primary" type="submit">Sign in</button>
+        <p id="reception-login-message" role="status"></p>
+      </form>
+    </section>
+  </main>
+
+  <div id="reception-app" class="reception-layout" hidden>
+    <aside class="reception-sidebar">
+      <div class="reception-brand"><span aria-hidden="true">H</span><div><strong>Hotel Management</strong><small>Receptionist Panel</small></div></div>
+      <nav id="reception-nav" aria-label="Receptionist navigation">
+        <a href="#overview">Overview</a>
+        <a href="#calendar">Reservation Calendar</a>
+        <a href="#reservations">Reservations</a>
+        <a href="#arrivals">Arrivals</a>
+        <a href="#departures">Departures</a>
+        <a href="#rooms">Rooms</a>
+        <a href="#guests">Guests</a>
+      </nav>
+      <div class="reception-account">
+        <a href="admin.html" id="reception-admin-link" hidden>Administration ↗</a>
+        <strong id="reception-username"></strong>
+        <small id="reception-role"></small>
+        <button id="reception-logout" type="button">Sign out</button>
+      </div>
+    </aside>
+
+    <main class="reception-main">
+      <header class="reception-header">
+        <div>
+          <h1 id="reception-heading" tabindex="-1">Reservation Calendar</h1>
+          <p id="reception-subtitle"></p>
+        </div>
+        <button class="reception-button primary" id="reception-new" type="button">+ New reservation</button>
+      </header>
+      <div id="reception-notice" role="status"></div>
+      <div id="reception-view"></div>
+    </main>
+  </div>
+
+  <dialog id="reservation-detail" class="reception-dialog" aria-labelledby="reservation-title">
+    <header><h2 id="reservation-title">Reservation details</h2><button class="reception-close" aria-label="Close reservation details" type="button" data-close>&times;</button></header>
+    <div id="reservation-detail-content"></div>
+    <form id="reservation-action" hidden>
+      <h3 id="reservation-action-heading"></h3>
+      <p id="reservation-action-description"></p>
+      <label id="extension-field" hidden>New departure date <input name="departure" type="date"></label>
+      <div class="reception-actions">
+        <button class="reception-button" type="button" id="dismiss-action">Back</button>
+        <button class="reception-button primary" type="submit" id="confirm-action">Confirm</button>
+      </div>
+    </form>
+    <p id="reservation-detail-message" role="status"></p>
+  </dialog>
+
+  <dialog id="create-reservation" class="reception-dialog" aria-labelledby="create-reservation-title">
+    <header><h2 id="create-reservation-title">New reservation</h2><button class="reception-close" aria-label="Close new reservation" type="button" data-close>&times;</button></header>
+    <form id="create-reservation-form" class="reception-form">
+      <p id="standard-times" class="reception-muted"></p>
+      <div class="reception-fields">
+        <label>Arrival <input type="date" name="from" required></label>
+        <label>Departure <input type="date" name="to" required></label>
+      </div>
+      <label>Hotel <select name="hotelId" aria-label="Hotel"></select></label>
+      <label>Available room <select name="roomId" aria-label="Available room" required></select></label>
+      <fieldset>
+        <legend>Guest</legend>
+        <label>Find guest <input id="booking-guest-search" type="search" placeholder="Name or guest ID" maxlength="100"></label>
+        <label>Select guest <select id="booking-guest" name="guestId" aria-label="Select guest" required></select></label>
+        <button class="reception-button" type="button" id="register-from-booking">Register a guest</button>
+      </fieldset>
+      <p id="create-estimate" class="reception-muted"></p>
+      <p id="create-reservation-message" role="status"></p>
+      <div class="reception-actions">
+        <button class="reception-button" type="button" data-close>Close</button>
+        <button class="reception-button primary" type="submit">Create reservation</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="register-guest" class="reception-dialog" aria-labelledby="register-guest-title">
+    <header><h2 id="register-guest-title">Register guest</h2><button class="reception-close" aria-label="Close guest registration" type="button" data-close>&times;</button></header>
+    <form id="register-guest-form" class="reception-form">
+      <div class="reception-fields">
+        <label>First name <input name="firstName" required maxlength="30"></label>
+        <label>Last name <input name="lastName" required maxlength="30"></label>
+      </div>
+      <label>Passport number <input name="passportNum" required maxlength="20" autocomplete="off"></label>
+      <label>Phone number <input name="phoneNum" type="tel" required autocomplete="off"></label>
+      <p id="register-guest-message" role="status"></p>
+      <div class="reception-actions">
+        <button class="reception-button" type="button" data-close>Close</button>
+        <button class="reception-button primary" type="submit">Register guest</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
