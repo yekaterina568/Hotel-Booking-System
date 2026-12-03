@@ -1,5 +1,6 @@
 package com.hotelbooking.auth;
 
+import com.hotelbooking.account.db.GuestAccountRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.security.autoconfigure.SecurityProperties;
 import org.springframework.context.annotation.Bean;
@@ -14,9 +15,14 @@ import java.util.List;
 
 @Configuration(proxyBeanMethods = false)
 class HotelAccounts {
+    /**
+     * Staff accounts from the configuration plus guest accounts from the database.
+     * Only one UserDetailsService bean may exist, otherwise Spring Security does not pick any of them.
+     */
     @Bean
-    InMemoryUserDetailsManager hotelUsers(
+    HotelUserDetailsService hotelUsers(
             SecurityProperties security,
+            GuestAccountRepository guestAccounts,
             @Value("${hotel.auth.receptionist.username}") String receptionist,
             @Value("${hotel.auth.receptionist.password}") String receptionistPassword,
             @Value("${hotel.auth.guest.username}") String guest,
@@ -31,7 +37,7 @@ class HotelAccounts {
 
         addAccount(accounts, encoder, receptionist, receptionistPassword, "RECEPTIONIST");
         addAccount(accounts, encoder, guest, guestPassword, "GUEST");
-        return new InMemoryUserDetailsManager(accounts);
+        return new HotelUserDetailsService(new InMemoryUserDetailsManager(accounts), guestAccounts);
     }
 
     private static void addAccount(List<UserDetails> accounts, Pbkdf2PasswordEncoder encoder,

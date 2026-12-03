@@ -151,7 +151,7 @@ class Week13PostgresTest {
     }
 
     private static void assertMergedChangesets(JdbcTemplate database) {
-        assertThat(database.queryForObject("SELECT count(*) FROM databasechangelog", Long.class)).isEqualTo(12);
+        assertThat(database.queryForObject("SELECT count(*) FROM databasechangelog", Long.class)).isEqualTo(14);
         assertThat(database.queryForList("""
                 SELECT conname FROM pg_constraint
                 WHERE connamespace = current_schema()::regnamespace
@@ -167,8 +167,8 @@ class Week13PostgresTest {
     void resetScratchSchema() {
         assertThat(db.queryForObject("SELECT current_schema()", String.class)).isEqualTo(SCHEMA);
         db.execute("""
-                TRUNCATE hotels, rooms, guests, bookings, bookings_archive, refunds, reviews, keycards,
-                         booking_status_history RESTART IDENTITY
+                TRUNCATE hotels, rooms, guests, guest_accounts, bookings, bookings_archive, refunds, reviews,
+                         keycards, booking_status_history RESTART IDENTITY
                 """);
         cache.getCacheNames().forEach(name -> cache.getCache(name).clear());
     }

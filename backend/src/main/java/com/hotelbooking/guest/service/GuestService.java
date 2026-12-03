@@ -54,23 +54,15 @@ public class GuestService {
     public GuestDto create(GuestEntity guest) {
         String firstName = trim(guest.getFirstName());
         String lastName = trim(guest.getLastName());
-        String passport = guest.getPassportNum() == null ? "" : guest.getPassportNum().replaceAll("\\s", "").toUpperCase();
-        String phone = guest.getPhoneNum() == null ? "" : guest.getPhoneNum().replaceAll("[\\s()\\-]", "");
+        String passport = normalizePassport(guest.getPassportNum());
+        String phone = normalizePhone(guest.getPhoneNum());
 
-        if (firstName.isEmpty() || lastName.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Укажите имя и фамилию");
-        }
-        if (firstName.length() > 30 || lastName.length() > 30) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Имя и фамилия — не длиннее 30 символов");
-        }
+        validateNames(firstName, lastName);
         if (!PASSPORT.matcher(passport).matches()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Номер паспорта: от 6 до 20 латинских букв и цифр, без пробелов и знаков");
         }
-        if (!PHONE.matcher(phone).matches()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Телефон: от 7 до 14 цифр, можно с + в начале (например +77001234567)");
-        }
+        validatePhone(phone);
         guestRepository.findByPassportNum(passport).ifPresent(existing -> {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Гость с паспортом " + passport + " уже зарегистрирован (ID " + existing.getGuestId() + ")");
@@ -91,6 +83,54 @@ public class GuestService {
 
     private static String trim(String value) {
         return value == null ? "" : value.trim();
+    }
+
+    /** Passport as it is stored: no spaces, upper case. */
+    public static String normalizePassport(String passport) {
+        return passport == null ? "" : passport.replaceAll("\\s", "").toUpperCase();
+    }
+
+    /** Phone as it is stored: no spaces, dashes or brackets. */
+    public static String normalizePhone(String phone) {
+        return phone == null ? "" : phone.replaceAll("[\\s()\\-]", "");
+    }
+
+    private static void validateNames(String firstName, String lastName) {
+        if (firstName.isEmpty() || lastName.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Укажите имя и фамилию");
+        }
+        if (firstName.length() > 30 || lastName.length() > 30) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Имя и фамилия — не длиннее 30 символов");
+        }
+    }
+
+    private static void validatePhone(String phone) {
+        if (!PHONE.matcher(phone).matches()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Телефон: от 7 до 14 цифр, можно с + в начале (например +77001234567)");
+        }
+    }
+
+    /**
+     * Changes the name and phone of a guest (the personal account uses it). The passport is not changed here:
+     * reception finds guests by it, so a new passport is entered at the front desk.
+     */
+    @Transactional
+    @CacheEvict(value = "guests", allEntries = true)
+    public GuestDto updateContact(Long id, String firstName, String lastName, String phone) {
+        String first = trim(firstName);
+        String last = trim(lastName);
+        String normalizedPhone = normalizePhone(phone);
+        validateNames(first, last);
+        validatePhone(normalizedPhone);
+
+        GuestEntity guest = findGuestEntityById(id);
+        guest.setFirstName(first);
+        guest.setLastName(last);
+        guest.setPhoneNum(normalizedPhone);
+        GuestDto updated = GuestDto.fromEntity(guestRepository.save(guest));
+        log.info("Updated contact details of guest id={}", id);
+        return updated;
     }
 
     @CacheEvict(value = "guests", allEntries = true)

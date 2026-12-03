@@ -69,8 +69,8 @@ class ReceptionPostgresTest {
     @BeforeEach
     void inventory() {
         db.execute("""
-                TRUNCATE bookings, guests, rooms, hotels, booking_status_history, bookings_archive,
-                         keycards, refunds, reviews RESTART IDENTITY
+                TRUNCATE bookings, guests, guest_accounts, rooms, hotels, booking_status_history,
+                         bookings_archive, keycards, refunds, reviews RESTART IDENTITY
                 """);
         db.execute("""
                 INSERT INTO hotels (name, city) VALUES ('River Hotel', 'Almaty'), ('Mountain Hotel', 'Almaty');

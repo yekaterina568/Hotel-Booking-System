@@ -36,6 +36,14 @@ public class ReviewEntity {
     @Column(nullable = false, length = 12)
     private ReviewStatus status = ReviewStatus.PENDING;
 
+    /** Guest who wrote the review in the personal account; null for reviews entered by the administrator. */
+    @Column(name = "guest_id", updatable = false)
+    private Long guestId;
+
+    /** Stay the review is about; at most one review per booking. */
+    @Column(name = "booking_id", updatable = false)
+    private Long bookingId;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt = OffsetDateTime.now(ZoneOffset.UTC);
 }

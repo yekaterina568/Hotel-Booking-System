@@ -21,10 +21,13 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.GET, "/api/auth/check", "/api/auth/me").authenticated()
+                        // Guest self-registration for the personal account; everything under /api/me needs a guest login.
+                        .requestMatchers(HttpMethod.POST, "/api/account/register").permitAll()
+                        .requestMatchers("/api/me", "/api/me/**").hasRole("GUEST")
                         .requestMatchers(HttpMethod.GET, "/api/reception/**",
                                 "/api/rooms", "/api/rooms/*", "/api/bookings/*",
                                 "/api/bookings/*/refund/quote").hasAnyRole("ADMIN", "RECEPTIONIST")
-                        .requestMatchers(HttpMethod.POST, "/api/guests", "/api/bookings",
+                        .requestMatchers(HttpMethod.POST, "/api/guests", "/api/guest-accounts", "/api/bookings",
                                 "/api/bookings/*/check-in", "/api/bookings/*/check-out",
                                 "/api/bookings/*/extend", "/api/bookings/*/cancel",
                                 "/api/bookings/*/refund").hasAnyRole("ADMIN", "RECEPTIONIST")
