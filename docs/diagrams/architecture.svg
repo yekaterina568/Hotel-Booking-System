@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="620" viewBox="0 0 1400 620" font-family="Arial, Helvetica, sans-serif">
+  <rect width="1400" height="620" fill="#ffffff"/>
+  <text x="700" y="38" text-anchor="middle" font-size="24" font-weight="bold" fill="#1f2d4d">Hotel Booking System: architecture</text>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1f2d4d"/>
+    </marker>
+  </defs>
+
+  <!-- Frontend -->
+  <rect x="40" y="80" width="360" height="470" rx="14" fill="#e8f0fe" stroke="#3b5bdb" stroke-width="2.5"/>
+  <text x="220" y="115" text-anchor="middle" font-size="20" font-weight="bold" fill="#1f2d4d">Frontend (browser)</text>
+  <text x="220" y="140" text-anchor="middle" font-size="14" fill="#495057">HTML, CSS, JavaScript · port 3000</text>
+  <g font-size="15" fill="#111827">
+    <rect x="65" y="160" width="310" height="62" rx="8" fill="#ffffff" stroke="#3b5bdb"/>
+    <text x="80" y="186" font-weight="bold">index.html · Front desk</text>
+    <text x="80" y="208" font-size="13">check-in/out, bookings, payments, refunds</text>
+    <rect x="65" y="235" width="310" height="62" rx="8" fill="#ffffff" stroke="#3b5bdb"/>
+    <text x="80" y="261" font-weight="bold">reception.html · Receptionist</text>
+    <text x="80" y="283" font-size="13">calendar, arrivals, departures, search</text>
+    <rect x="65" y="310" width="310" height="62" rx="8" fill="#ffffff" stroke="#3b5bdb"/>
+    <text x="80" y="336" font-weight="bold">admin.html · Administration</text>
+    <text x="80" y="358" font-size="13">hotels, rooms, reviews, dashboard, reports</text>
+    <rect x="65" y="385" width="310" height="62" rx="8" fill="#ffffff" stroke="#3b5bdb"/>
+    <text x="80" y="411" font-weight="bold">auth.js</text>
+    <text x="80" y="433" font-size="13">sign-in, adds HTTP Basic header to requests</text>
+    <text x="65" y="480" font-size="13" fill="#495057">Served by nginx (Docker Compose)</text>
+    <text x="65" y="500" font-size="13" fill="#495057">or python -m http.server for local runs</text>
+  </g>
+
+  <!-- Backend -->
+  <rect x="520" y="80" width="460" height="470" rx="14" fill="#fff4e6" stroke="#e8590c" stroke-width="2.5"/>
+  <text x="750" y="115" text-anchor="middle" font-size="20" font-weight="bold" fill="#1f2d4d">Backend: Spring Boot 4 (Java)</text>
+  <text x="750" y="140" text-anchor="middle" font-size="14" fill="#495057">REST API /api/** · port 8080</text>
+  <g font-size="15" fill="#111827">
+    <rect x="545" y="160" width="410" height="52" rx="8" fill="#ffffff" stroke="#e8590c"/>
+    <text x="560" y="184" font-weight="bold">Spring Security</text>
+    <text x="560" y="203" font-size="13">HTTP Basic, roles ADMIN / RECEPTIONIST / GUEST, CORS</text>
+    <rect x="545" y="222" width="410" height="52" rx="8" fill="#ffffff" stroke="#e8590c"/>
+    <text x="560" y="246" font-weight="bold">Controllers (REST, JSON, DTOs)</text>
+    <text x="560" y="265" font-size="13">bookings, guests, rooms, payments, refunds, admin, me</text>
+    <rect x="545" y="284" width="410" height="52" rx="8" fill="#ffffff" stroke="#e8590c"/>
+    <text x="560" y="308" font-weight="bold">Services (business rules)</text>
+    <text x="560" y="327" font-size="13">availability, refund policy, balance, check-out rules</text>
+    <rect x="545" y="346" width="410" height="52" rx="8" fill="#ffffff" stroke="#e8590c"/>
+    <text x="560" y="370" font-weight="bold">Spring Data JPA repositories</text>
+    <text x="560" y="389" font-size="13">Hibernate entities, SQL queries, row locks</text>
+    <rect x="545" y="408" width="198" height="52" rx="8" fill="#ffffff" stroke="#e8590c"/>
+    <text x="560" y="432" font-weight="bold">Caffeine cache</text>
+    <text x="560" y="451" font-size="13">read caching</text>
+    <rect x="757" y="408" width="198" height="52" rx="8" fill="#ffffff" stroke="#e8590c"/>
+    <text x="772" y="432" font-weight="bold">Liquibase</text>
+    <text x="772" y="451" font-size="13">schema migrations</text>
+    <text x="545" y="495" font-size="13" fill="#495057">Tests: JUnit 5, Mockito, MockMvc</text>
+  </g>
+
+  <!-- Database -->
+  <rect x="1100" y="200" width="260" height="230" rx="14" fill="#ebfbee" stroke="#2f9e44" stroke-width="2.5"/>
+  <ellipse cx="1230" cy="250" rx="90" ry="22" fill="#ffffff" stroke="#2f9e44" stroke-width="2"/>
+  <path d="M1140,250 L1140,330 A90,22 0 0 0 1320,330 L1320,250" fill="#ffffff" stroke="#2f9e44" stroke-width="2"/>
+  <text x="1230" y="300" text-anchor="middle" font-size="18" font-weight="bold" fill="#1f2d4d">PostgreSQL 17</text>
+  <text x="1230" y="385" text-anchor="middle" font-size="14" fill="#111827">port 5432 (Docker)</text>
+  <text x="1230" y="407" text-anchor="middle" font-size="13" fill="#495057">constraints, exclusion index</text>
+
+  <!-- arrows -->
+  <line x1="400" y1="300" x2="516" y2="300" stroke="#1f2d4d" stroke-width="2.5" marker-end="url(#arr)"/>
+  <line x1="518" y1="330" x2="404" y2="330" stroke="#1f2d4d" stroke-width="2.5" marker-end="url(#arr)"/>
+  <text x="460" y="285" text-anchor="middle" font-size="13" fill="#1f2d4d">fetch + JSON</text>
+  <text x="460" y="355" text-anchor="middle" font-size="13" fill="#1f2d4d">JSON response</text>
+  <line x1="980" y1="315" x2="1096" y2="315" stroke="#1f2d4d" stroke-width="2.5" marker-end="url(#arr)"/>
+  <text x="1040" y="300" text-anchor="middle" font-size="13" fill="#1f2d4d">JDBC / SQL</text>
+
+  <text x="700" y="595" text-anchor="middle" font-size="14" fill="#495057">Browser → HTTP Basic + JSON → Spring Boot REST API → JPA/JDBC → PostgreSQL</text>
+</svg>
