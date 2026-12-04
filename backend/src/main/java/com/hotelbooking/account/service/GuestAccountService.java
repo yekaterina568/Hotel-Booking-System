@@ -14,7 +14,6 @@ import com.hotelbooking.guest.service.GuestService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,12 +29,6 @@ import java.util.regex.Pattern;
 @Transactional(readOnly = true)
 public class GuestAccountService {
 
-    /**
-     * The same encoder Spring Security uses to check passwords when no PasswordEncoder bean is declared:
-     * new hashes are bcrypt, the stored prefix tells which algorithm to use when checking.
-     */
-    static final PasswordEncoder PASSWORDS = PasswordEncoderFactories.createDelegatingPasswordEncoder();
-
     /** Same rule as the database CHECK constraint chk_guest_accounts_username. */
     private static final Pattern USERNAME = Pattern.compile("^[A-Za-z0-9._-]{3,50}$");
     private static final int MIN_PASSWORD_LENGTH = 8;
@@ -46,13 +39,16 @@ public class GuestAccountService {
     private final GuestRepository guests;
     private final GuestService guestService;
     private final HotelUserDetailsService users;
+    private final PasswordEncoder passwords;
 
     public GuestAccountService(GuestAccountRepository accounts, GuestRepository guests,
-                               GuestService guestService, HotelUserDetailsService users) {
+                               GuestService guestService, HotelUserDetailsService users,
+                               PasswordEncoder passwords) {
         this.accounts = accounts;
         this.guests = guests;
         this.guestService = guestService;
         this.users = users;
+        this.passwords = passwords;
     }
 
     /**
@@ -128,7 +124,7 @@ public class GuestAccountService {
         GuestAccountEntity account = new GuestAccountEntity();
         account.setGuest(guest);
         account.setUsername(username);
-        account.setPasswordHash(PASSWORDS.encode(password));
+        account.setPasswordHash(passwords.encode(password));
         account.setCreatedAt(now);
         account.setPasswordChangedAt(now);
         try {
@@ -165,14 +161,14 @@ public class GuestAccountService {
     @Transactional
     public void changePassword(String username, ChangePasswordRequest request) {
         GuestAccountEntity account = currentAccount(username);
-        if (!PASSWORDS.matches(request.currentPassword(), account.getPasswordHash())) {
+        if (!passwords.matches(request.currentPassword(), account.getPasswordHash())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Текущий пароль указан неверно");
         }
         if (request.currentPassword().equals(request.newPassword())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Новый пароль совпадает с текущим");
         }
         checkPassword(request.newPassword(), account.getUsername());
-        account.setPasswordHash(PASSWORDS.encode(request.newPassword()));
+        account.setPasswordHash(passwords.encode(request.newPassword()));
         account.setPasswordChangedAt(OffsetDateTime.now());
         accounts.save(account);
         log.info("Changed password of guest account id={}", account.getAccountId());

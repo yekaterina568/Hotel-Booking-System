@@ -1,5 +1,7 @@
-package com.hotelbooking.admin;
+package com.hotelbooking.admin.controller;
 
+import com.hotelbooking.admin.service.AdminRoomService;
+import com.hotelbooking.admin.model.AdminRoomRequest;
 import com.hotelbooking.room.model.RoomDto;
 import com.hotelbooking.room.service.RoomService;
 import jakarta.validation.Valid;

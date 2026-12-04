@@ -1,4 +1,4 @@
-package com.hotelbooking.admin;
+package com.hotelbooking.admin.model;
 
 import com.hotelbooking.room.model.CleaningState;
 import com.hotelbooking.room.model.RoomType;

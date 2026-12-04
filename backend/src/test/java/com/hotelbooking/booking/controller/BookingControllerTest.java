@@ -82,6 +82,20 @@ class BookingControllerTest {
     }
 
     @Test
+    @DisplayName("Booking creation rejects a missing guest reference")
+    void create_missingGuest_returns400() throws Exception {
+        mockMvc.perform(post("/api/bookings")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"room": {"roomId": 10},
+                                 "expectedArrival": "2026-11-20T14:00:00+05:00"}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(bookingService);
+    }
+
+    @Test
     @DisplayName("19. POST /api/bookings/{id}/check-in for an unknown booking returns 404")
     void checkIn_unknownBooking_returns404() throws Exception {
         when(bookingService.checkIn(999L))

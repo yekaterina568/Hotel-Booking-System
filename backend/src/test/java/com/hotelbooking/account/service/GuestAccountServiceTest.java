@@ -16,6 +16,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.OffsetDateTime;
@@ -35,6 +37,8 @@ import static org.mockito.Mockito.when;
 /** Guest logins: registration, linking to an existing guest, password rules. Repositories are mocked. */
 class GuestAccountServiceTest {
 
+    private static final PasswordEncoder PASSWORDS = PasswordEncoderFactories.createDelegatingPasswordEncoder();
+
     private GuestAccountRepository accounts;
     private GuestRepository guests;
     private GuestService guestService;
@@ -47,7 +51,7 @@ class GuestAccountServiceTest {
         guests = mock(GuestRepository.class);
         guestService = mock(GuestService.class);
         users = mock(HotelUserDetailsService.class);
-        service = new GuestAccountService(accounts, guests, guestService, users);
+        service = new GuestAccountService(accounts, guests, guestService, users, PASSWORDS);
         when(accounts.saveAndFlush(any(GuestAccountEntity.class))).thenAnswer(inv -> {
             GuestAccountEntity account = inv.getArgument(0);
             account.setAccountId(1L);
@@ -75,7 +79,7 @@ class GuestAccountServiceTest {
         account.setAccountId(1L);
         account.setGuest(guest);
         account.setUsername("riley");
-        account.setPasswordHash(GuestAccountService.PASSWORDS.encode(password));
+        account.setPasswordHash(PASSWORDS.encode(password));
         account.setCreatedAt(OffsetDateTime.now());
         account.setPasswordChangedAt(OffsetDateTime.now());
         return account;
@@ -99,7 +103,7 @@ class GuestAccountServiceTest {
         assertEquals("riley.m", saved.getValue().getUsername());
         assertNotEquals("sunny2027", saved.getValue().getPasswordHash());
         assertTrue(saved.getValue().getPasswordHash().startsWith("{bcrypt}"));
-        assertTrue(GuestAccountService.PASSWORDS.matches("sunny2027", saved.getValue().getPasswordHash()));
+        assertTrue(PASSWORDS.matches("sunny2027", saved.getValue().getPasswordHash()));
         assertEquals(7L, profile.guestId());
         assertEquals("•••••567", profile.passportMasked());
     }
@@ -189,7 +193,7 @@ class GuestAccountServiceTest {
         assertEquals(oldHash, account.getPasswordHash());
 
         service.changePassword("riley", new ChangePasswordRequest("sunny2027", "rainy2028"));
-        assertTrue(GuestAccountService.PASSWORDS.matches("rainy2028", account.getPasswordHash()));
+        assertTrue(PASSWORDS.matches("rainy2028", account.getPasswordHash()));
         verify(accounts).save(account);
     }
 
@@ -214,7 +218,7 @@ class GuestAccountServiceTest {
         ArgumentCaptor<GuestAccountEntity> saved = ArgumentCaptor.forClass(GuestAccountEntity.class);
         verify(accounts).saveAndFlush(saved.capture());
         assertSame(known, saved.getValue().getGuest());
-        assertTrue(GuestAccountService.PASSWORDS.matches("sunny2027", saved.getValue().getPasswordHash()));
+        assertTrue(PASSWORDS.matches("sunny2027", saved.getValue().getPasswordHash()));
         assertEquals(3L, profile.guestId());
     }
 

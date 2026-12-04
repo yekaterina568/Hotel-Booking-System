@@ -1,5 +1,6 @@
-package com.hotelbooking.admin;
+package com.hotelbooking.admin.service;
 
+import com.hotelbooking.admin.model.AdminRoomRequest;
 import com.hotelbooking.hotel.db.HotelRepository;
 import com.hotelbooking.room.db.RoomEntity;
 import com.hotelbooking.room.db.RoomRepository;

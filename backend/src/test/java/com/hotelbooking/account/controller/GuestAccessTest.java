@@ -6,6 +6,13 @@ import com.hotelbooking.account.model.StaffAccountRequest;
 import com.hotelbooking.account.service.GuestAccountService;
 import com.hotelbooking.account.service.GuestStayService;
 import com.hotelbooking.config.SecurityConfig;
+import com.hotelbooking.payment.controller.PaymentController;
+import com.hotelbooking.payment.model.PaymentCreateRequest;
+import com.hotelbooking.payment.model.PaymentDto;
+import com.hotelbooking.payment.model.PaymentMethod;
+import com.hotelbooking.payment.model.PaymentState;
+import com.hotelbooking.payment.model.PaymentStatusRequest;
+import com.hotelbooking.payment.service.PaymentService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,7 +46,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Who may use the personal-account API: real SecurityConfig, services mocked. */
-@WebMvcTest(controllers = {MeController.class, AccountController.class, GuestLoginController.class})
+@WebMvcTest(controllers = {MeController.class, AccountController.class, GuestLoginController.class,
+        PaymentController.class})
 @Import(SecurityConfig.class)
 @ImportAutoConfiguration(SecurityAutoConfiguration.class)
 class GuestAccessTest {
@@ -71,6 +79,9 @@ class GuestAccessTest {
 
     @MockitoBean
     private GuestStayService stays;
+
+    @MockitoBean
+    private PaymentService payments;
 
     private static String basic(String username, String password) {
         return "Basic " + Base64.getEncoder().encodeToString(
@@ -133,6 +144,36 @@ class GuestAccessTest {
         mvc.perform(get("/api/rooms").header(HttpHeaders.AUTHORIZATION, GUEST)).andExpect(status().isForbidden());
         mvc.perform(get("/api/admin/hotels").header(HttpHeaders.AUTHORIZATION, GUEST)).andExpect(status().isForbidden());
         mvc.perform(post("/api/bookings/5/cancel").header(HttpHeaders.AUTHORIZATION, GUEST)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/payments").header(HttpHeaders.AUTHORIZATION, GUEST)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Receptionists may record and update payments, but guests may not")
+    void paymentApiUsesStaffRoles() throws Exception {
+        when(payments.findPage(any(), any(), any())).thenReturn(org.springframework.data.domain.Page.empty());
+        when(payments.create(any(PaymentCreateRequest.class))).thenReturn(
+                new PaymentDto(1L, 3L, null, PaymentMethod.CASH, PaymentState.PENDING, null, null));
+        when(payments.changeState(eq(1L), any(PaymentStatusRequest.class))).thenReturn(
+                new PaymentDto(1L, 3L, null, PaymentMethod.CASH, PaymentState.COMPLETED, null, null));
+
+        mvc.perform(get("/api/payments").header(HttpHeaders.AUTHORIZATION, RECEPTIONIST))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/payments").header(HttpHeaders.AUTHORIZATION, ADMIN))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/payments").header(HttpHeaders.AUTHORIZATION, GUEST))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/payments").header(HttpHeaders.AUTHORIZATION, RECEPTIONIST)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bookingId\":3,\"amount\":25.00,\"method\":\"CASH\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                        "/api/payments/1/status").header(HttpHeaders.AUTHORIZATION, RECEPTIONIST)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"state\":\"COMPLETED\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/payments").header(HttpHeaders.AUTHORIZATION, GUEST)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bookingId\":3,\"amount\":25.00,\"method\":\"CASH\"}"))
+                .andExpect(status().isForbidden());
     }
 
     @Test

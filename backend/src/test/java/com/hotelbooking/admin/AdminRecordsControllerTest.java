@@ -1,5 +1,6 @@
 package com.hotelbooking.admin;
 
+import com.hotelbooking.admin.controller.AdminRecordsController;
 import com.hotelbooking.booking.archive.service.BookingArchiveService;
 import com.hotelbooking.booking.model.BookingDto;
 import com.hotelbooking.booking.model.BookingState;
@@ -8,8 +9,6 @@ import com.hotelbooking.guest.model.GuestDto;
 import com.hotelbooking.guest.service.GuestService;
 import com.hotelbooking.keycard.model.KeycardDto;
 import com.hotelbooking.keycard.service.KeycardService;
-import com.hotelbooking.refund.model.RefundDto;
-import com.hotelbooking.refund.model.RefundState;
 import com.hotelbooking.refund.service.RefundService;
 import com.hotelbooking.room.service.RoomService;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,7 +17,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 import static org.mockito.Mockito.*;

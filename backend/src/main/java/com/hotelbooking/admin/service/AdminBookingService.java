@@ -1,5 +1,6 @@
-package com.hotelbooking.admin;
+package com.hotelbooking.admin.service;
 
+import com.hotelbooking.admin.db.AdminBookingRepository;
 import com.hotelbooking.booking.model.BookingState;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;

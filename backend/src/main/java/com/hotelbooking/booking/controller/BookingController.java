@@ -2,8 +2,12 @@ package com.hotelbooking.booking.controller;
 
 import com.hotelbooking.booking.db.BookingEntity;
 import com.hotelbooking.booking.model.BookingDto;
+import com.hotelbooking.booking.model.BookingCreateRequest;
 import com.hotelbooking.booking.model.ExtendBookingRequest;
 import com.hotelbooking.booking.service.BookingService;
+import com.hotelbooking.guest.db.GuestEntity;
+import com.hotelbooking.room.db.RoomEntity;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -31,8 +35,16 @@ public class BookingController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public BookingDto create(@RequestBody BookingEntity booking) {
-        booking.setBookingId(null);
+    public BookingDto create(@Valid @RequestBody BookingCreateRequest request) {
+        BookingEntity booking = new BookingEntity();
+        GuestEntity guest = new GuestEntity();
+        guest.setGuestId(request.guest().guestId());
+        RoomEntity room = new RoomEntity();
+        room.setRoomId(request.room().roomId());
+        booking.setGuest(guest);
+        booking.setRoom(room);
+        booking.setExpectedArrival(request.expectedArrival());
+        booking.setExpectedDeparture(request.expectedDeparture());
         return bookingService.create(booking);
     }
 

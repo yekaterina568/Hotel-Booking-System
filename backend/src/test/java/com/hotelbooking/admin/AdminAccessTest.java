@@ -1,5 +1,6 @@
 package com.hotelbooking.admin;
 
+import com.hotelbooking.admin.controller.AdminRecordsController;
 import com.hotelbooking.auth.AuthController;
 import com.hotelbooking.booking.archive.service.BookingArchiveService;
 import com.hotelbooking.booking.service.AvailabilityService;
@@ -9,6 +10,8 @@ import com.hotelbooking.guest.service.GuestService;
 import com.hotelbooking.hotel.controller.HotelAdminController;
 import com.hotelbooking.hotel.service.HotelService;
 import com.hotelbooking.keycard.service.KeycardService;
+import com.hotelbooking.payment.controller.PaymentController;
+import com.hotelbooking.payment.service.PaymentService;
 import com.hotelbooking.refund.service.RefundService;
 import com.hotelbooking.review.controller.ReviewAdminController;
 import com.hotelbooking.review.service.ReviewService;
@@ -46,7 +49,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = {HotelAdminController.class, ReviewAdminController.class, RoomController.class,
-        AdminRecordsController.class, AuthController.class},
+        AdminRecordsController.class, AuthController.class, PaymentController.class},
         properties = {"spring.security.user.name=admin-access-test", "spring.security.user.password=test-password"})
 @Import(SecurityConfig.class)
 @ImportAutoConfiguration({SecurityAutoConfiguration.class, UserDetailsServiceAutoConfiguration.class})
@@ -91,6 +94,9 @@ class AdminAccessTest {
 
     @MockitoBean
     private KeycardService keycards;
+
+    @MockitoBean
+    private PaymentService payments;
 
     @Test
     void unauthenticatedRequestsDoNotReachServices() throws Exception {
@@ -143,6 +149,17 @@ class AdminAccessTest {
                 .andExpect(header().exists(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS));
 
         verifyNoInteractions(reviews);
+    }
+
+    @Test
+    void browserCanPreflightPaymentStatusPatch() throws Exception {
+        mvc.perform(options("/api/payments/1/status")
+                        .header(HttpHeaders.ORIGIN, "http://localhost:3000")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "PATCH")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "authorization, content-type"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS,
+                        org.hamcrest.Matchers.containsString("PATCH")));
     }
 
     @Test

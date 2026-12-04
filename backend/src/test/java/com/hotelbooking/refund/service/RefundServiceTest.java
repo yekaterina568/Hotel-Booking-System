@@ -5,6 +5,9 @@ import com.hotelbooking.refund.db.RefundEntity;
 import com.hotelbooking.refund.db.RefundRepository;
 import com.hotelbooking.refund.model.RefundDto;
 import com.hotelbooking.refund.model.RefundState;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -72,6 +75,21 @@ class RefundServiceTest {
         assertEquals(2, result.size());
         assertEquals(RefundState.COMPLETED, result.get(0).state());
         assertEquals(2L, (long) result.get(1).bookingId());
+    }
+
+    @Test
+    @DisplayName("Refund page maps the filtered repository page to DTOs")
+    void findPage_mapsRepositoryPage() {
+        RefundEntity refund = refund(5L, "50.00", RefundState.COMPLETED);
+        var pageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "refundId"));
+        when(refundRepository.search(RefundState.COMPLETED, 5L, pageable))
+                .thenReturn(new PageImpl<>(List.of(refund), pageable, 1));
+
+        var result = refundService.findPage(RefundState.COMPLETED, 5L, pageable);
+
+        assertEquals(1, result.getTotalElements());
+        assertEquals(5L, result.getContent().getFirst().bookingId());
+        assertEquals(RefundState.COMPLETED, result.getContent().getFirst().state());
     }
 
     @Test

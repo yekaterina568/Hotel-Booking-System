@@ -1,4 +1,4 @@
-package com.hotelbooking.admin;
+package com.hotelbooking.admin.controller;
 
 import com.hotelbooking.booking.archive.model.BookingArchiveDto;
 import com.hotelbooking.booking.archive.service.BookingArchiveService;

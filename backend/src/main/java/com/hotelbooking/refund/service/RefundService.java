@@ -8,6 +8,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +37,10 @@ public class RefundService {
     @Cacheable("refunds")
     public RefundDto findById(Long id) {
         return RefundDto.fromEntity(findRefundEntityById(id));
+    }
+
+    public Page<RefundDto> findPage(RefundState state, Long bookingId, Pageable pageable) {
+        return refundRepository.search(state, bookingId, pageable).map(RefundDto::fromEntity);
     }
 
     private RefundEntity findRefundEntityById(Long id) {

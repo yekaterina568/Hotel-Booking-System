@@ -24,13 +24,23 @@ public class SecurityConfig {
                         // Guest self-registration for the personal account; everything under /api/me needs a guest login.
                         .requestMatchers(HttpMethod.POST, "/api/account/register").permitAll()
                         .requestMatchers("/api/me", "/api/me/**").hasRole("GUEST")
-                        .requestMatchers(HttpMethod.GET, "/api/reception/**",
-                                "/api/rooms", "/api/rooms/*", "/api/bookings/*",
-                                "/api/bookings/*/refund/quote").hasAnyRole("ADMIN", "RECEPTIONIST")
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/reception/**",
+                                "/api/rooms", "/api/rooms/*",
+                                "/api/bookings", "/api/bookings/*", "/api/bookings/*/refund/quote",
+                                "/api/guests", "/api/guests/*",
+                                "/api/refunds", "/api/refunds/page", "/api/refunds/*",
+                                "/api/payments", "/api/payments/*",
+                                "/api/keycards", "/api/keycards/*")
+                        .hasAnyRole("ADMIN", "RECEPTIONIST")
                         .requestMatchers(HttpMethod.POST, "/api/guests", "/api/guest-accounts", "/api/bookings",
                                 "/api/bookings/*/check-in", "/api/bookings/*/check-out",
-                                "/api/bookings/*/extend", "/api/bookings/*/cancel",
-                                "/api/bookings/*/refund").hasAnyRole("ADMIN", "RECEPTIONIST")
+                                "/api/bookings/*/extend", "/api/bookings/*/cancel", "/api/bookings/*/refund",
+                                "/api/payments", "/api/keycards")
+                        .hasAnyRole("ADMIN", "RECEPTIONIST")
+                        .requestMatchers(HttpMethod.PATCH, "/api/payments/*/status")
+                        .hasAnyRole("ADMIN", "RECEPTIONIST")
                         .anyRequest().hasRole("ADMIN"))
                 .httpBasic(Customizer.withDefaults())
                 .build();

@@ -3,10 +3,13 @@ package com.hotelbooking.refund.controller;
 import com.hotelbooking.refund.model.RefundDto;
 import com.hotelbooking.refund.model.RefundState;
 import com.hotelbooking.refund.service.RefundService;
+import com.hotelbooking.refund.db.RefundEntity;
+import com.hotelbooking.booking.db.BookingEntity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
@@ -15,7 +18,9 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -53,5 +58,43 @@ class RefundControllerTest {
 
         mockMvc.perform(get("/api/refunds/404"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("POST /api/refunds accepts a validated request DTO")
+    void create_mapsRequestDtoAndDefaultsToPending() throws Exception {
+        when(refundService.create(any(RefundEntity.class))).thenAnswer(invocation -> {
+            RefundEntity refund = invocation.getArgument(0);
+            return new RefundDto(9L, refund.getBooking().getBookingId(), refund.getAmount(),
+                    refund.getRefundReason(), null, refund.getState());
+        });
+
+        mockMvc.perform(post("/api/refunds")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"booking":{"bookingId":5},"amount":25.00,"refundReason":"Adjustment"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.bookingId").value(5))
+                .andExpect(jsonPath("$.state").value("PENDING"));
+
+        var captor = org.mockito.ArgumentCaptor.forClass(RefundEntity.class);
+        verify(refundService).create(captor.capture());
+        BookingEntity booking = captor.getValue().getBooking();
+        assertEquals(5L, booking.getBookingId().longValue());
+        assertEquals(RefundState.PENDING, captor.getValue().getState());
+    }
+
+    @Test
+    @DisplayName("Refund create rejects non-positive amounts")
+    void create_nonPositiveAmount_returns400() throws Exception {
+        mockMvc.perform(post("/api/refunds")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"booking":{"bookingId":5},"amount":0.00}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(refundService);
     }
 }

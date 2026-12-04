@@ -1,5 +1,6 @@
-package com.hotelbooking.admin;
+package com.hotelbooking.admin.model;
 
+import com.hotelbooking.admin.service.AdminBookingService;
 import com.hotelbooking.booking.archive.service.BookingArchiveService;
 import com.hotelbooking.booking.model.BookingState;
 import com.hotelbooking.booking.service.BookingService;

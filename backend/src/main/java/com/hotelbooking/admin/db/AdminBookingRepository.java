@@ -1,4 +1,4 @@
-package com.hotelbooking.admin;
+package com.hotelbooking.admin.db;
 
 import com.hotelbooking.booking.model.BookingState;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -10,10 +10,10 @@ import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-import static com.hotelbooking.admin.AdminBookingService.*;
+import static com.hotelbooking.admin.service.AdminBookingService.*;
 
 @Repository
-class AdminBookingRepository {
+public class AdminBookingRepository {
     private static final String SOURCE = """
             FROM bookings b JOIN rooms r USING (room_id) JOIN hotels h USING (hotel_id)
             """;
@@ -28,7 +28,7 @@ class AdminBookingRepository {
         this.jdbc = jdbc;
     }
 
-    BookingPage search(Long hotelId, BookingState state, String search, int page, int size) {
+    public BookingPage search(Long hotelId, BookingState state, String search, int page, int size) {
         String conditions = " WHERE TRUE"
                 + (hotelId == null ? "" : " AND h.hotel_id = :hotelId")
                 + (state == null ? "" : " AND b.state = cast(:state as booking_state_enum)")
@@ -45,7 +45,7 @@ class AdminBookingRepository {
         return new BookingPage(rows, total, page, size);
     }
 
-    BookingDetail detail(long id) {
+    public BookingDetail detail(long id) {
         var parameters = new MapSqlParameterSource("id", id);
         return jdbc.query(FIELDS.stripTrailing() + ", a.archived_at " + SOURCE + """
                 LEFT JOIN bookings_archive a USING (booking_id) WHERE b.booking_id = :id
