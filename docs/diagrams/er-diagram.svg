@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="900" viewBox="0 0 1400 900" font-family="Arial, Helvetica, sans-serif">
+<rect width="1400" height="900" fill="#ffffff"/>
+<text x="700" y="26" text-anchor="middle" font-size="22" font-weight="bold" fill="#1f2d4d">Hotel Booking System: ER diagram (PostgreSQL, Liquibase migrations 001–008)</text>
+<line x1="190.0" y1="220" x2="190.0" y2="300" stroke="#495057" stroke-width="1.8"/>
+<line x1="340" y1="150.0" x2="530" y2="134.0" stroke="#495057" stroke-width="1.8"/>
+<line x1="340" y1="394.0" x2="530" y2="418.0" stroke="#495057" stroke-width="1.8"/>
+<line x1="1060" y1="203.0" x2="830" y2="370.8" stroke="#495057" stroke-width="1.8"/>
+<line x1="1060" y1="121.0" x2="830" y2="134.0" stroke="#495057" stroke-width="1.8"/>
+<line x1="1210.0" y1="244" x2="1210.0" y2="330" stroke="#495057" stroke-width="1.8"/>
+<line x1="680.0" y1="300" x2="680.0" y2="228" stroke="#495057" stroke-width="1.8"/>
+<line x1="575.0" y1="536" x2="190.0" y2="640" stroke="#495057" stroke-width="1.8"/>
+<line x1="650.0" y1="536" x2="530.0" y2="640" stroke="#495057" stroke-width="1.8"/>
+<line x1="725.0" y1="536" x2="870.0" y2="640" stroke="#495057" stroke-width="1.8"/>
+<line x1="800.0" y1="536" x2="1210.0" y2="640" stroke="#495057" stroke-width="1.8"/>
+<rect x="40" y="80" width="300" height="140" rx="6" fill="#ffffff" stroke="#1f2d4d" stroke-width="2"/>
+<rect x="40" y="80" width="300" height="34" rx="6" fill="#1f2d4d"/>
+<rect x="40" y="108" width="300" height="6" fill="#1f2d4d"/>
+<text x="190.0" y="103" text-anchor="middle" font-size="16" font-weight="bold" fill="#ffffff">hotels</text>
+<text x="50" y="133" font-size="13" font-weight="bold" fill="#c92a2a">PK</text>
+<text x="86" y="133" font-size="14" fill="#111827" font-weight="bold">hotel_id</text>
+<text x="86" y="157" font-size="14" fill="#111827">name</text>
+<text x="86" y="181" font-size="14" fill="#111827">city</text>
+<text x="86" y="205" font-size="14" fill="#111827">address</text>
+<rect x="40" y="300" width="300" height="188" rx="6" fill="#ffffff" stroke="#1f2d4d" stroke-width="2"/>
+<rect x="40" y="300" width="300" height="34" rx="6" fill="#1f2d4d"/>
+<rect x="40" y="328" width="300" height="6" fill="#1f2d4d"/>
+<text x="190.0" y="323" text-anchor="middle" font-size="16" font-weight="bold" fill="#ffffff">rooms</text>
+<text x="50" y="353" font-size="13" font-weight="bold" fill="#c92a2a">PK</text>
+<text x="86" y="353" font-size="14" fill="#111827" font-weight="bold">room_id</text>
+<text x="50" y="377" font-size="13" font-weight="bold" fill="#1864ab">FK</text>
+<text x="86" y="377" font-size="14" fill="#111827">hotel_id → hotels</text>
+<text x="86" y="401" font-size="14" fill="#111827">room_number</text>
+<text x="86" y="425" font-size="14" fill="#111827">room_type</text>
+<text x="86" y="449" font-size="14" fill="#111827">cleaning_state</text>
+<text x="86" y="473" font-size="14" fill="#111827">price_per_night</text>
+<rect x="530" y="40" width="300" height="188" rx="6" fill="#ffffff" stroke="#1f2d4d" stroke-width="2"/>
+<rect x="530" y="40" width="300" height="34" rx="6" fill="#1f2d4d"/>
+<rect x="530" y="68" width="300" height="6" fill="#1f2d4d"/>
+<text x="680.0" y="63" text-anchor="middle" font-size="16" font-weight="bold" fill="#ffffff">reviews</text>
+<text x="540" y="93" font-size="13" font-weight="bold" fill="#c92a2a">PK</text>
+<text x="576" y="93" font-size="14" fill="#111827" font-weight="bold">review_id</text>
+<text x="540" y="117" font-size="13" font-weight="bold" fill="#1864ab">FK</text>
+<text x="576" y="117" font-size="14" fill="#111827">hotel_id → hotels</text>
+<text x="540" y="141" font-size="13" font-weight="bold" fill="#1864ab">FK</text>
+<text x="576" y="141" font-size="14" fill="#111827">guest_id → guests</text>
+<text x="540" y="165" font-size="13" font-weight="bold" fill="#1864ab">FK</text>
+<text x="576" y="165" font-size="14" fill="#111827">booking_id → bookings</text>
+<text x="576" y="189" font-size="14" fill="#111827">rating (1–5)</text>
+<text x="576" y="213" font-size="14" fill="#111827">status</text>
+<rect x="530" y="300" width="300" height="236" rx="6" fill="#ffffff" stroke="#1f2d4d" stroke-width="2"/>
+<rect x="530" y="300" width="300" height="34" rx="6" fill="#1f2d4d"/>
+<rect x="530" y="328" width="300" height="6" fill="#1f2d4d"/>
+<text x="680.0" y="323" text-anchor="middle" font-size="16" font-weight="bold" fill="#ffffff">bookings</text>
+<text x="540" y="353" font-size="13" font-weight="bold" fill="#c92a2a">PK</text>
+<text x="576" y="353" font-size="14" fill="#111827" font-weight="bold">booking_id</text>
+<text x="540" y="377" font-size="13" font-weight="bold" fill="#1864ab">FK</text>
+<text x="576" y="377" font-size="14" fill="#111827">guest_id → guests</text>
+<text x="540" y="401" font-size="13" font-weight="bold" fill="#1864ab">FK</text>
+<text x="576" y="401" font-size="14" fill="#111827">room_id → rooms</text>
+<text x="576" y="425" font-size="14" fill="#111827">expected_arrival</text>
+<text x="576" y="449" font-size="14" fill="#111827">expected_departure</text>
+<text x="576" y="473" font-size="14" fill="#111827">state</text>
+<text x="576" y="497" font-size="14" fill="#111827">checked_out_at</text>
+<text x="576" y="521" font-size="14" fill="#111827">cancelled_at</text>
+<rect x="1060" y="80" width="300" height="164" rx="6" fill="#ffffff" stroke="#1f2d4d" stroke-width="2"/>
+<rect x="1060" y="80" width="300" height="34" rx="6" fill="#1f2d4d"/>
+<rect x="1060" y="108" width="300" height="6" fill="#1f2d4d"/>
+<text x="1210.0" y="103" text-anchor="middle" font-size="16" font-weight="bold" fill="#ffffff">guests</text>
+<text x="1070" y="133" font-size="13" font-weight="bold" fill="#c92a2a">PK</text>
+<text x="1106" y="133" font-size="14" fill="#111827" font-weight="bold">guest_id</text>
+<text x="1106" y="157" font-size="14" fill="#111827">passport_num (unique)</text>
+<text x="1106" y="181" font-size="14" fill="#111827">first_name</text>
+<text x="1106" y="205" font-size="14" fill="#111827">last_name</text>
+<text x="1106" y="229" font-size="14" fill="#111827">phone_num</text>
+<rect x="1060" y="330" width="300" height="140" rx="6" fill="#ffffff" stroke="#1f2d4d" stroke-width="2"/>
+<rect x="1060" y="330" width="300" height="34" rx="6" fill="#1f2d4d"/>
+<rect x="1060" y="358" width="300" height="6" fill="#1f2d4d"/>
+<text x="1210.0" y="353" text-anchor="middle" font-size="16" font-weight="bold" fill="#ffffff">guest_accounts</text>
+<text x="1070" y="383" font-size="13" font-weight="bold" fill="#c92a2a">PK</text>
+<text x="1106" y="383" font-size="14" fill="#111827" font-weight="bold">account_id</text>
+<text x="1070" y="407" font-size="13" font-weight="bold" fill="#1864ab">FK</text>
+<text x="1106" y="407" font-size="14" fill="#111827">guest_id → guests</text>
+<text x="1106" y="431" font-size="14" fill="#111827">username</text>
+<text x="1106" y="455" font-size="14" fill="#111827">password_hash</text>
+<rect x="40" y="640" width="300" height="188" rx="6" fill="#ffffff" stroke="#1f2d4d" stroke-width="2"/>
+<rect x="40" y="640" width="300" height="34" rx="6" fill="#1f2d4d"/>
+<rect x="40" y="668" width="300" height="6" fill="#1f2d4d"/>
+<text x="190.0" y="663" text-anchor="middle" font-size="16" font-weight="bold" fill="#ffffff">payments</text>
+<text x="50" y="693" font-size="13" font-weight="bold" fill="#c92a2a">PK</text>
+<text x="86" y="693" font-size="14" fill="#111827" font-weight="bold">payment_id</text>
+<text x="50" y="717" font-size="13" font-weight="bold" fill="#1864ab">FK</text>
+<text x="86" y="717" font-size="14" fill="#111827">booking_id → bookings</text>
+<text x="86" y="741" font-size="14" fill="#111827">amount</text>
+<text x="86" y="765" font-size="14" fill="#111827">payment_method</text>
+<text x="86" y="789" font-size="14" fill="#111827">state</text>
+<text x="86" y="813" font-size="14" fill="#111827">processed_at</text>
+<rect x="380" y="640" width="300" height="188" rx="6" fill="#ffffff" stroke="#1f2d4d" stroke-width="2"/>
+<rect x="380" y="640" width="300" height="34" rx="6" fill="#1f2d4d"/>
+<rect x="380" y="668" width="300" height="6" fill="#1f2d4d"/>
+<text x="530.0" y="663" text-anchor="middle" font-size="16" font-weight="bold" fill="#ffffff">refunds</text>
+<text x="390" y="693" font-size="13" font-weight="bold" fill="#c92a2a">PK</text>
+<text x="426" y="693" font-size="14" fill="#111827" font-weight="bold">refund_id</text>
+<text x="390" y="717" font-size="13" font-weight="bold" fill="#1864ab">FK</text>
+<text x="426" y="717" font-size="14" fill="#111827">booking_id → bookings</text>
+<text x="426" y="741" font-size="14" fill="#111827">amount</text>
+<text x="426" y="765" font-size="14" fill="#111827">refund_reason</text>
+<text x="426" y="789" font-size="14" fill="#111827">state</text>
+<text x="426" y="813" font-size="14" fill="#111827">processed_at</text>
+<rect x="720" y="640" width="300" height="140" rx="6" fill="#ffffff" stroke="#1f2d4d" stroke-width="2"/>
+<rect x="720" y="640" width="300" height="34" rx="6" fill="#1f2d4d"/>
+<rect x="720" y="668" width="300" height="6" fill="#1f2d4d"/>
+<text x="870.0" y="663" text-anchor="middle" font-size="16" font-weight="bold" fill="#ffffff">keycards</text>
+<text x="730" y="693" font-size="13" font-weight="bold" fill="#c92a2a">PK</text>
+<text x="766" y="693" font-size="14" fill="#111827" font-weight="bold">keycard_id</text>
+<text x="730" y="717" font-size="13" font-weight="bold" fill="#1864ab">FK</text>
+<text x="766" y="717" font-size="14" fill="#111827">booking_id → bookings</text>
+<text x="766" y="741" font-size="14" fill="#111827">card_uid</text>
+<text x="766" y="765" font-size="14" fill="#111827">is_active</text>
+<rect x="1060" y="640" width="300" height="164" rx="6" fill="#ffffff" stroke="#1f2d4d" stroke-width="2"/>
+<rect x="1060" y="640" width="300" height="34" rx="6" fill="#1f2d4d"/>
+<rect x="1060" y="668" width="300" height="6" fill="#1f2d4d"/>
+<text x="1210.0" y="663" text-anchor="middle" font-size="16" font-weight="bold" fill="#ffffff">booking_status_history</text>
+<text x="1070" y="693" font-size="13" font-weight="bold" fill="#c92a2a">PK</text>
+<text x="1106" y="693" font-size="14" fill="#111827" font-weight="bold">booking_id, event_id</text>
+<text x="1070" y="717" font-size="13" font-weight="bold" fill="#1864ab">FK</text>
+<text x="1106" y="717" font-size="14" fill="#111827">booking_id → bookings</text>
+<text x="1106" y="741" font-size="14" fill="#111827">previous_state</text>
+<text x="1106" y="765" font-size="14" fill="#111827">new_state</text>
+<text x="1106" y="789" font-size="14" fill="#111827">changed_at</text>
+<text x="199.0" y="255.0" font-size="15" font-weight="bold" fill="#c92a2a" stroke="#ffffff" stroke-width="4" paint-order="stroke">1</text>
+<text x="199.0" y="275.0" font-size="15" font-weight="bold" fill="#c92a2a" stroke="#ffffff" stroke-width="4" paint-order="stroke">N</text>
+<text x="378.8941912277373" y="152.48259442292738" font-size="15" font-weight="bold" fill="#c92a2a" stroke="#ffffff" stroke-width="4" paint-order="stroke">1</text>
+<text x="509.1058087722627" y="141.51740557707262" font-size="15" font-weight="bold" fill="#c92a2a" stroke="#ffffff" stroke-width="4" paint-order="stroke">N</text>
+<text x="378.7634913287388" y="402.7595989046828" font-size="15" font-weight="bold" fill="#c92a2a" stroke="#ffffff" stroke-width="4" paint-order="stroke">1</text>
+<text x="509.2365086712612" y="419.2404010953172" font-size="15" font-weight="bold" fill="#c92a2a" stroke="#ffffff" stroke-width="4" paint-order="stroke">N</text>
+<text x="1044.7643731945445" y="225.68147033893658" font-size="15" font-weight="bold" fill="#c92a2a" stroke="#ffffff" stroke-width="4" paint-order="stroke">1</text>
+<text x="863.2356268054554" y="358.11852966106346" font-size="15" font-weight="bold" fill="#c92a2a" stroke="#ffffff" stroke-width="4" paint-order="stroke">N</text>
+<text x="1039.0478060905223" y="127.6929500905357" font-size="15" font-weight="bold" fill="#c92a2a" stroke="#ffffff" stroke-width="4" paint-order="stroke">1</text>
+<text x="868.9521939094777" y="137.3070499094643" font-size="15" font-weight="bold" fill="#c92a2a" stroke="#ffffff" stroke-width="4" paint-order="stroke">N</text>
+<text x="1219.0" y="279.0" font-size="15" font-weight="bold" fill="#c92a2a" stroke="#ffffff" stroke-width="4" paint-order="stroke">1</text>
+<text x="1219.0" y="305.0" font-size="15" font-weight="bold" fill="#c92a2a" stroke="#ffffff" stroke-width="4" paint-order="stroke">N</text>
+<text x="689.0" y="275.0" font-size="15" font-weight="bold" fill="#c92a2a" stroke="#ffffff" stroke-width="4" paint-order="stroke">1</text>
+<text x="689.0" y="263.0" font-size="15" font-weight="bold" fill="#c92a2a" stroke="#ffffff" stroke-width="4" paint-order="stroke">N</text>
+<text x="555.0380742803382" y="548.8234812333632" font-size="15" font-weight="bold" fill="#c92a2a" stroke="#ffffff" stroke-width="4" paint-order="stroke">1</text>
+<text x="227.9619257196619" y="637.1765187666368" font-size="15" font-weight="bold" fill="#c92a2a" stroke="#ffffff" stroke-width="4" paint-order="stroke">N</text>
+<text x="636.3293275163055" y="560.6479161525352" font-size="15" font-weight="bold" fill="#c92a2a" stroke="#ffffff" stroke-width="4" paint-order="stroke">1</text>
+<text x="561.6706724836945" y="625.3520838474648" font-size="15" font-weight="bold" fill="#c92a2a" stroke="#ffffff" stroke-width="4" paint-order="stroke">N</text>
+<text x="758.3778784661957" y="558.4848231757542" font-size="15" font-weight="bold" fill="#c92a2a" stroke="#ffffff" stroke-width="4" paint-order="stroke">1</text>
+<text x="854.6221215338043" y="627.5151768242458" font-size="15" font-weight="bold" fill="#c92a2a" stroke="#ffffff" stroke-width="4" paint-order="stroke">N</text>
+<text x="838.0790705664928" y="548.3761544851592" font-size="15" font-weight="bold" fill="#c92a2a" stroke="#ffffff" stroke-width="4" paint-order="stroke">1</text>
+<text x="1189.9209294335071" y="637.6238455148408" font-size="15" font-weight="bold" fill="#c92a2a" stroke="#ffffff" stroke-width="4" paint-order="stroke">N</text>
+<text x="40" y="885" font-size="13" fill="#495057">PK = primary key, FK = foreign key, 1–N = one-to-many. bookings_archive (copy of finished bookings) is not shown.</text>
+</svg>
