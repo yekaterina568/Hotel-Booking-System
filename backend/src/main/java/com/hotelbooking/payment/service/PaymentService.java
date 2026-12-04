@@ -28,6 +28,7 @@ import com.hotelbooking.payment.db.PaymentEntity;
 import com.hotelbooking.payment.db.PaymentRepository;
 import com.hotelbooking.payment.model.BookingBalanceDto;
 import com.hotelbooking.payment.model.PaymentDto;
+import com.hotelbooking.payment.model.PaymentFilter;
 import com.hotelbooking.payment.model.PaymentMethod;
 import com.hotelbooking.payment.model.PaymentOutcome;
 import com.hotelbooking.payment.model.PaymentReceiptDto;
@@ -61,6 +62,40 @@ public class PaymentService {
     public List<PaymentDto> findAll() {
         return paymentRepository.findAllByOrderByPaidAtDescPaymentIdDesc().stream()
                 .map(PaymentDto::fromEntity).toList();
+    }
+
+    /** Журнал платежей с фильтрами (способ, статус, бронь, период, сумма, поиск по транзакции). */
+    public List<PaymentDto> search(PaymentFilter filter) {
+        PaymentFilter f = filter == null ? PaymentFilter.none() : filter;
+        String method = f.method() == null || f.method().isBlank() ? null : parseMethod(f.method()).name();
+        String status = f.status() == null || f.status().isBlank() ? null : parseStatus(f.status()).name();
+        if (f.from() != null && f.to() != null && f.from().isAfter(f.to())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Дата «с» позже даты «по»");
+        }
+        if (f.minAmount() != null && f.maxAmount() != null && f.minAmount().compareTo(f.maxAmount()) > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Минимальная сумма больше максимальной");
+        }
+        ZoneId zone = ZoneId.systemDefault();
+        OffsetDateTime fromTs = f.from() == null ? null : f.from().atStartOfDay(zone).toOffsetDateTime();
+        OffsetDateTime toTs = f.to() == null ? null : f.to().plusDays(1).atStartOfDay(zone).toOffsetDateTime();
+        String q = f.q() == null || f.q().isBlank() ? null : f.q().trim().toUpperCase(Locale.ROOT).replaceFirst("^#", "");
+
+        List<PaymentEntity> rows = f.bookingId() != null
+                ? paymentRepository.findByBookingIdOrderByPaidAtDescPaymentIdDesc(f.bookingId())
+                : paymentRepository.findAllByOrderByPaidAtDescPaymentIdDesc();
+
+        return rows.stream()
+                .filter(p -> method == null || method.equals(p.getMethod()))
+                .filter(p -> status == null || status.equals(p.getStatus()))
+                .filter(p -> fromTs == null || (p.getPaidAt() != null && !p.getPaidAt().isBefore(fromTs)))
+                .filter(p -> toTs == null || (p.getPaidAt() != null && p.getPaidAt().isBefore(toTs)))
+                .filter(p -> f.minAmount() == null || p.getAmount().compareTo(f.minAmount()) >= 0)
+                .filter(p -> f.maxAmount() == null || p.getAmount().compareTo(f.maxAmount()) <= 0)
+                .filter(p -> q == null
+                        || (p.getTransactionRef() != null && p.getTransactionRef().toUpperCase(Locale.ROOT).contains(q))
+                        || String.valueOf(p.getBookingId()).equals(q))
+                .map(PaymentDto::fromEntity)
+                .toList();
     }
 
     public List<PaymentDto> findByBooking(Long bookingId) {
@@ -367,6 +402,15 @@ public class PaymentService {
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Неизвестный способ оплаты: " + raw + " (доступно: CASH, CARD, TRANSFER)");
+        }
+    }
+
+    private static PaymentStatus parseStatus(String raw) {
+        try {
+            return PaymentStatus.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Неизвестный статус платежа: " + raw + " (доступно: PAID, REFUNDED, PENDING, FAILED)");
         }
     }
 

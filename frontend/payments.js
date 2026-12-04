@@ -130,13 +130,59 @@
     }
   });
 
+  // ---- Фильтры -------------------------------------------------------------------
+  const filterForm = document.getElementById('paymentFilters');
+  const filterSummary = document.getElementById('paymentFilterSummary');
+  const filterFields = {
+    q: document.getElementById('filterQuery'),
+    bookingId: document.getElementById('filterBooking'),
+    method: document.getElementById('filterMethod'),
+    status: document.getElementById('filterStatus'),
+    from: document.getElementById('filterFrom'),
+    to: document.getElementById('filterTo'),
+    minAmount: document.getElementById('filterMin'),
+    maxAmount: document.getElementById('filterMax')
+  };
+
+  function filterQuery() {
+    const params = new URLSearchParams();
+    Object.entries(filterFields).forEach(([name, el]) => {
+      if (el && el.value.trim() !== '') params.set(name, el.value.trim());
+    });
+    return params;
+  }
+
+  let filterTimer = null;
+  function scheduleReload() {
+    clearTimeout(filterTimer);
+    filterTimer = setTimeout(loadPayments, 250); // не дёргаем сервер на каждую букву
+  }
+  if (filterForm) {
+    filterForm.addEventListener('input', scheduleReload);
+    filterForm.addEventListener('change', scheduleReload);
+    filterForm.addEventListener('submit', e => { e.preventDefault(); loadPayments(); });
+    filterForm.addEventListener('reset', () => setTimeout(loadPayments, 0)); // после сброса значений
+  }
+
   // ---- История платежей --------------------------------------------------------
+  let loadSeq = 0;
   async function loadPayments() {
+    const seq = ++loadSeq;
+    const params = filterQuery();
+    const filtered = [...params.keys()].length > 0;
     try {
-      const payments = await (await api('/payments')).json();
+      const payments = await (await api(`/payments${filtered ? `?${params}` : ''}`)).json();
+      if (seq !== loadSeq) return; // пришёл ответ на устаревший фильтр
       tbody.innerHTML = '';
+      if (filterSummary) {
+        const paid = payments.filter(p => p.status === 'PAID').reduce((s, p) => s + Number(p.amount), 0);
+        const refunded = payments.filter(p => p.status === 'REFUNDED').reduce((s, p) => s + Number(p.amount), 0);
+        filterSummary.textContent = payments.length === 0 ? '' :
+          `${filtered ? 'Найдено' : 'Всего'} ${payments.length}: оплачено ${money.format(paid)}, ` +
+          `возвращено ${money.format(refunded)}, итого ${money.format(paid - refunded)}`;
+      }
       if (payments.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8">Платежей пока нет.</td></tr>';
+        tbody.innerHTML = `<tr><td colspan="8">${filtered ? 'Нет платежей по этим фильтрам.' : 'Платежей пока нет.'}</td></tr>`;
         return;
       }
       payments.forEach(p => {
@@ -154,10 +200,28 @@
         tbody.appendChild(tr);
       });
     } catch (err) {
+      if (seq !== loadSeq) return;
+      if (filterSummary) filterSummary.textContent = '';
       tbody.innerHTML = `<tr><td colspan="8">${esc(err.message)}</td></tr>`;
     }
   }
 
+  // ---- Оплата из другой вкладки (бронь, выезд) -----------------------------------
+  // Подставляет номер брони в форму, показывает её баланс и платежи только по ней.
+  async function openPaymentFor(bookingId) {
+    if (typeof switchTab === 'function') switchTab('payments');
+    if (filterForm) filterForm.reset();
+    bookingInput.value = bookingId;
+    amountInput.value = '';
+    pendingKey = null;
+    showMsg('', true);
+    if (filterFields.bookingId) filterFields.bookingId.value = bookingId;
+    await Promise.all([loadBalance(), loadPayments()]);
+    amountInput.focus();
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  window.openPaymentFor = openPaymentFor;
   window.loadPaymentsTab = loadPayments; // вызывается из switchTab() в app.js
   window.addEventListener('hotel-authenticated', loadPayments);
   if (hotelAuth.getCredentials()) loadPayments();

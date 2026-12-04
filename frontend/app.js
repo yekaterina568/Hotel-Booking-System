@@ -208,6 +208,13 @@ if (bookingForm) {
         bookingMsg.textContent = `✓ Booking #${booking.bookingId} created for ${guest.firstName} ${guest.lastName}: ` +
           `Room ${room ? room.roomNumber : roomId}, ${nights} night(s).`;
         bookingMsg.className = 'feedback-banner success';
+        const payNow = document.createElement('button');
+        payNow.type = 'button';
+        payNow.className = 'btn-assign btn-pay';
+        payNow.style.marginLeft = '10px';
+        payNow.textContent = 'Take payment';
+        payNow.addEventListener('click', () => openPaymentFor(booking.bookingId));
+        bookingMsg.appendChild(payNow);
         bookingForm.reset();
         loadAvailableRooms();
         loadPriorityQueue();
@@ -460,7 +467,7 @@ async function cancelRefund(refundId) {
 async function loadCheckouts() {
   const tbody = document.getElementById('checkoutTbody');
   if (!tbody) return;
-  tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#888;">Loading...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:#888;">Loading...</td></tr>';
 
   try {
     const [bookingsResponse, roomsResponse, guestsResponse] = await Promise.all([
@@ -479,13 +486,29 @@ async function loadCheckouts() {
       .sort((x, y) => new Date(x.expectedDeparture ?? 0) - new Date(y.expectedDeparture ?? 0));
 
     if (inHouse.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#888;">No checked-in guests right now.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:#888;">No checked-in guests right now.</td></tr>';
       return;
     }
 
+    // Остаток к оплате по каждой брони (ночи × цена − оплаты + возвраты)
+    const balances = await Promise.all(inHouse.map(async b => {
+      try {
+        const r = await hotelAuth.fetch(`${API_BASE_URL}/payments/booking/${b.bookingId}/balance`);
+        return r.ok ? await r.json() : null;
+      } catch (_) {
+        return null;
+      }
+    }));
+
     const today = new Date().toDateString();
     tbody.innerHTML = '';
-    inHouse.forEach(b => {
+    inHouse.forEach((b, index) => {
+      const bal = balances[index];
+      const owes = bal ? Number(bal.balance) : null;
+      const balanceCell = owes == null ? '—'
+        : owes > 0 ? `<span class="balance-due">${moneyFormat.format(owes)}</span>`
+        : `<span class="balance-ok">Paid</span>`;
+      const totalDue = bal ? bal.totalDue : b.totalPrice;
       const room = rooms.find(r => r.roomId === b.roomId);
       const guest = guests.find(g => g.guestId === b.guestId);
       const guestName = guest ? `${guest.firstName} ${guest.lastName}` : `Guest #${b.guestId}`;
@@ -506,16 +529,19 @@ async function loadCheckouts() {
         <td>${formatDate(b.expectedArrival)}</td>
         <td>${formatDate(b.expectedDeparture)}${departureBadge}</td>
         <td>${b.nights ?? '—'}</td>
-        <td>${b.totalPrice == null ? '—' : moneyFormat.format(b.totalPrice)}</td>
+        <td>${totalDue == null ? '—' : moneyFormat.format(totalDue)}</td>
+        <td>${balanceCell}</td>
         <td class="text-right">
-          <button class="btn-assign" onclick="checkOutBooking(${b.bookingId}, '${String(roomLabel)}')">Check-out</button>
+          ${owes > 0 ? `<button class="btn-assign btn-pay" onclick="openPaymentFor(${b.bookingId})">Pay</button>` : ''}
+          <button class="btn-assign" onclick="checkOutBooking(${b.bookingId}, '${String(roomLabel)}')"
+            ${owes > 0 ? `disabled title="Сначала примите оплату: долг ${moneyFormat.format(owes)}"` : ''}>Check-out</button>
         </td>
       `;
       tbody.appendChild(tr);
     });
   } catch (err) {
     console.warn('Could not load in-house guests:', err);
-    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#888;">Backend is offline — cannot load guests.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:#888;">Backend is offline — cannot load guests.</td></tr>';
   }
 }
 
@@ -527,7 +553,7 @@ async function checkOutBooking(bookingId, roomNumber) {
     const response = await hotelAuth.fetch(`${API_BASE_URL}/bookings/${bookingId}/check-out`, { method: 'POST' });
     if (response.ok) {
       const booking = await response.json();
-      const total = booking.totalPrice == null ? '' : ` Amount due: ${moneyFormat.format(booking.totalPrice)}.`;
+      const total = booking.totalPrice == null ? '' : ` Stay total: ${moneyFormat.format(booking.totalPrice)} (paid).`;
       msg.textContent = `✓ Booking #${bookingId} checked out. Room No. ${roomNumber} sent to housekeeping (Dirty), keycards deactivated.${total}`;
       msg.className = 'feedback-banner success';
       loadCheckouts();
@@ -536,6 +562,17 @@ async function checkOutBooking(bookingId, roomNumber) {
     }
     msg.textContent = `❌ ${await readError(response, 'Check-out failed.')}`;
     msg.className = 'feedback-banner error';
+    if (response.status === 409) {
+      // Например, у гостя долг — даём перейти к оплате одной кнопкой
+      const pay = document.createElement('button');
+      pay.type = 'button';
+      pay.className = 'btn-assign btn-pay';
+      pay.style.marginLeft = '10px';
+      pay.textContent = `Pay booking #${bookingId}`;
+      pay.addEventListener('click', () => openPaymentFor(bookingId));
+      msg.appendChild(pay);
+      loadCheckouts();
+    }
     return;
   } catch (err) {
     console.warn('Check-out error:', err);

@@ -203,6 +203,56 @@
             <div id="paymentMsg" class="feedback-banner"></div>
           </div>
 
+          <div class="panel-body border-bottom">
+            <form id="paymentFilters" class="grid-form payment-filters">
+              <div class="field-group">
+                <label for="filterQuery">Search</label>
+                <input type="text" id="filterQuery" placeholder="Transaction or booking #" />
+              </div>
+              <div class="field-group">
+                <label for="filterBooking">Booking ID</label>
+                <input type="number" id="filterBooking" min="1" placeholder="Any" />
+              </div>
+              <div class="field-group">
+                <label for="filterMethod">Method</label>
+                <select id="filterMethod">
+                  <option value="">All methods</option>
+                  <option value="CARD">Card</option>
+                  <option value="CASH">Cash</option>
+                  <option value="TRANSFER">Bank transfer</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="filterStatus">Status</label>
+                <select id="filterStatus">
+                  <option value="">All statuses</option>
+                  <option value="PAID">Paid</option>
+                  <option value="REFUNDED">Refunded</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="filterFrom">From</label>
+                <input type="date" id="filterFrom" />
+              </div>
+              <div class="field-group">
+                <label for="filterTo">To</label>
+                <input type="date" id="filterTo" />
+              </div>
+              <div class="field-group">
+                <label for="filterMin">Min amount</label>
+                <input type="number" id="filterMin" min="0" step="0.01" placeholder="0" />
+              </div>
+              <div class="field-group">
+                <label for="filterMax">Max amount</label>
+                <input type="number" id="filterMax" min="0" step="0.01" placeholder="Any" />
+              </div>
+              <div class="field-action">
+                <button type="reset" id="filterReset" class="btn badge-neutral">Reset filters</button>
+              </div>
+            </form>
+            <div id="paymentFilterSummary" class="filter-summary"></div>
+          </div>
+
           <div class="table-container">
             <table id="paymentsTable">
               <thead>
@@ -297,6 +347,7 @@
                   <th>Departure</th>
                   <th>Nights</th>
                   <th>Total</th>
+                  <th>Balance due</th>
                   <th class="text-right">Action</th>
                 </tr>
               </thead>

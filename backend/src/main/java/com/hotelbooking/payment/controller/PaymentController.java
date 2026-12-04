@@ -1,5 +1,6 @@
 package com.hotelbooking.payment.controller;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.hotelbooking.payment.model.BookingBalanceDto;
 import com.hotelbooking.payment.model.PaymentDto;
+import com.hotelbooking.payment.model.PaymentFilter;
 import com.hotelbooking.payment.model.PaymentOutcome;
 import com.hotelbooking.payment.model.PaymentReceiptDto;
 import com.hotelbooking.payment.model.PaymentReportDto;
@@ -34,9 +36,21 @@ public class PaymentController {
         this.paymentService = paymentService;
     }
 
+    /**
+     * Журнал платежей. Все параметры необязательные:
+     * ?bookingId=1&method=CARD&status=PAID&from=2026-11-01&to=2026-11-30&minAmount=10&maxAmount=500&q=PAY-AB
+     */
     @GetMapping
-    public List<PaymentDto> getAll() {
-        return paymentService.findAll();
+    public List<PaymentDto> getAll(
+            @RequestParam(required = false) Long bookingId,
+            @RequestParam(required = false) String method,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) BigDecimal minAmount,
+            @RequestParam(required = false) BigDecimal maxAmount,
+            @RequestParam(required = false) String q) {
+        return paymentService.search(new PaymentFilter(bookingId, method, status, from, to, minAmount, maxAmount, q));
     }
 
     /** Отчёт за период: ?from=2026-11-01&to=2026-11-30 (даты включительно, оба необязательны). */

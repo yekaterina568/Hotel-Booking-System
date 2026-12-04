@@ -1,6 +1,7 @@
 package com.hotelbooking.payment.controller;
 
 import com.hotelbooking.payment.model.PaymentDto;
+import com.hotelbooking.payment.model.PaymentFilter;
 import com.hotelbooking.payment.model.PaymentOutcome;
 import com.hotelbooking.payment.model.PaymentReceiptDto;
 import com.hotelbooking.payment.model.PaymentReportDto;
@@ -82,6 +83,32 @@ class PaymentControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"bookingId\":1,\"amount\":999,\"method\":\"CASH\"}"))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    @DisplayName("GET /api/payments с параметрами передаёт все фильтры в сервис")
+    void listWithFilters() throws Exception {
+        PaymentFilter expected = new PaymentFilter(1L, "CARD", "PAID", LocalDate.of(2026, 11, 1),
+                LocalDate.of(2026, 11, 30), new BigDecimal("10"), new BigDecimal("500"), "PAY-AB");
+        when(paymentService.search(expected)).thenReturn(List.of(paid));
+
+        mockMvc.perform(get("/api/payments")
+                        .param("bookingId", "1").param("method", "CARD").param("status", "PAID")
+                        .param("from", "2026-11-01").param("to", "2026-11-30")
+                        .param("minAmount", "10").param("maxAmount", "500").param("q", "PAY-AB"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].transactionRef").value("PAY-ABC"));
+    }
+
+    @Test
+    @DisplayName("GET /api/payments без параметров — пустой фильтр")
+    void listWithoutFilters() throws Exception {
+        when(paymentService.search(PaymentFilter.none())).thenReturn(List.of(paid));
+
+        mockMvc.perform(get("/api/payments"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].paymentId").value(5));
     }
 
     @Test

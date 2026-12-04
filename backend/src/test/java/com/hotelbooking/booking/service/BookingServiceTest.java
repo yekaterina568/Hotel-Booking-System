@@ -5,6 +5,8 @@ import com.hotelbooking.booking.db.BookingRepository;
 import com.hotelbooking.booking.model.BookingDto;
 import com.hotelbooking.booking.model.BookingState;
 import com.hotelbooking.guest.db.GuestEntity;
+import com.hotelbooking.payment.model.BookingBalanceDto;
+import com.hotelbooking.payment.service.PaymentService;
 import com.hotelbooking.room.db.RoomEntity;
 import com.hotelbooking.room.model.CleaningState;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +34,8 @@ class BookingServiceTest {
 
     @Mock
     private BookingRepository bookingRepository;
+    @Mock
+    private PaymentService paymentService;
 
     private BookingService bookingService;
     private static final OffsetDateTime ARRIVAL = OffsetDateTime.parse("2026-11-20T14:00:00+05:00");
@@ -41,7 +45,7 @@ class BookingServiceTest {
 
     @BeforeEach
     void setUp() {
-        bookingService = new BookingService(bookingRepository);
+        bookingService = new BookingService(bookingRepository, paymentService);
 
         guest = new GuestEntity();
         guest.setGuestId(1L);
@@ -243,6 +247,7 @@ class BookingServiceTest {
     @DisplayName("29. Check-out: booking becomes CHECKEDOUT, room DIRTY, keycards are deactivated")
     void checkOut_checkedInBooking_becomesCheckedOut() {
         when(bookingRepository.findById(5L)).thenReturn(Optional.of(booking(5L, BookingState.CHECKEDIN)));
+        when(paymentService.balance(5L)).thenReturn(balance(5L, "0.00"));
         saveReturnsArgument();
 
         BookingDto result = bookingService.checkOut(5L);
@@ -265,5 +270,36 @@ class BookingServiceTest {
         assertEquals(CleaningState.CLEANED, room.getCleaningState());
         verify(bookingRepository, never()).save(any());
         verify(bookingRepository, never()).deactivateKeycards(any());
+    }
+
+    @Test
+    @DisplayName("30a. A guest with unpaid balance can't check out (409), nothing changes")
+    void checkOut_withDebt_returns409() {
+        when(bookingRepository.findById(5L)).thenReturn(Optional.of(booking(5L, BookingState.CHECKEDIN)));
+        when(paymentService.balance(5L)).thenReturn(balance(5L, "150.00"));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> bookingService.checkOut(5L));
+
+        assertEquals(409, ex.getStatusCode().value());
+        assertTrue(ex.getReason().contains("150.00"));
+        assertEquals(CleaningState.CLEANED, room.getCleaningState());
+        verify(bookingRepository, never()).save(any());
+        verify(bookingRepository, never()).deactivateKeycards(any());
+    }
+
+    @Test
+    @DisplayName("30b. Overpaid booking (negative balance) can still check out")
+    void checkOut_overpaid_isAllowed() {
+        when(bookingRepository.findById(5L)).thenReturn(Optional.of(booking(5L, BookingState.CHECKEDIN)));
+        when(paymentService.balance(5L)).thenReturn(balance(5L, "-20.00"));
+        saveReturnsArgument();
+
+        assertEquals(BookingState.CHECKEDOUT, bookingService.checkOut(5L).state());
+    }
+
+    private static BookingBalanceDto balance(long bookingId, String amount) {
+        return new BookingBalanceDto(bookingId, "CHECKEDIN", 1, new BigDecimal("50.00"), new BigDecimal("50.00"),
+                BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal(amount));
     }
 }

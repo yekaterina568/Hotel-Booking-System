@@ -6,6 +6,7 @@ import com.hotelbooking.booking.model.BookingState;
 import com.hotelbooking.guest.db.GuestEntity;
 import com.hotelbooking.payment.db.PaymentEntity;
 import com.hotelbooking.payment.db.PaymentRepository;
+import com.hotelbooking.payment.model.PaymentFilter;
 import com.hotelbooking.payment.model.PaymentOutcome;
 import com.hotelbooking.payment.model.PaymentReceiptDto;
 import com.hotelbooking.payment.model.PaymentReportDto;
@@ -370,6 +371,73 @@ class PaymentServiceTest {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> paymentService.report(LocalDate.of(2026, 11, 10), LocalDate.of(2026, 11, 1)));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+    }
+
+    // ---------------------------------------------------------------- фильтры
+
+    private List<PaymentEntity> journal() {
+        PaymentEntity card = stored(1L, new BigDecimal("150.00"), "CARD", null);
+        card.setTransactionRef("PAY-AAA111");
+        card.setPaidAt(OffsetDateTime.parse("2026-11-05T10:00:00+05:00"));
+        PaymentEntity cash = stored(2L, new BigDecimal("50.00"), "CASH", null);
+        cash.setBookingId(2L);
+        cash.setTransactionRef("PAY-BBB222");
+        cash.setPaidAt(OffsetDateTime.parse("2026-11-20T10:00:00+05:00"));
+        PaymentEntity refundRow = stored(3L, new BigDecimal("30.00"), null, null);
+        refundRow.setStatus("REFUNDED");
+        refundRow.setTransactionRef("RFD-00000007");
+        refundRow.setPaidAt(OffsetDateTime.parse("2026-11-21T10:00:00+05:00"));
+        return List.of(refundRow, cash, card);
+    }
+
+    private List<Long> ids(List<com.hotelbooking.payment.model.PaymentDto> dtos) {
+        return dtos.stream().map(com.hotelbooking.payment.model.PaymentDto::paymentId).toList();
+    }
+
+    @Test
+    @DisplayName("Фильтры: способ оплаты, статус, сумма и поиск по транзакции")
+    void searchByMethodStatusAmountAndText() {
+        when(paymentRepository.findAllByOrderByPaidAtDescPaymentIdDesc()).thenReturn(journal());
+
+        assertEquals(List.of(2L), ids(paymentService.search(
+                new PaymentFilter(null, "cash", null, null, null, null, null, null))));
+        assertEquals(List.of(3L), ids(paymentService.search(
+                new PaymentFilter(null, null, "refunded", null, null, null, null, null))));
+        assertEquals(List.of(2L, 1L), ids(paymentService.search(
+                new PaymentFilter(null, null, null, null, null, new BigDecimal("40"), new BigDecimal("200"), null))));
+        assertEquals(List.of(1L), ids(paymentService.search(
+                new PaymentFilter(null, null, null, null, null, null, null, "aaa1"))));
+        assertEquals(3, paymentService.search(PaymentFilter.none()).size());
+    }
+
+    @Test
+    @DisplayName("Фильтры: период включает весь день «по»; по брони идёт отдельный запрос")
+    void searchByPeriodAndBooking() {
+        when(paymentRepository.findAllByOrderByPaidAtDescPaymentIdDesc()).thenReturn(journal());
+
+        assertEquals(List.of(3L, 2L), ids(paymentService.search(new PaymentFilter(null, null, null,
+                LocalDate.of(2026, 11, 20), LocalDate.of(2026, 11, 21), null, null, null))));
+
+        when(paymentRepository.findByBookingIdOrderByPaidAtDescPaymentIdDesc(2L))
+                .thenReturn(List.of(journal().get(1)));
+        assertEquals(List.of(2L), ids(paymentService.search(
+                new PaymentFilter(2L, null, null, null, null, null, null, null))));
+    }
+
+    @Test
+    @DisplayName("Фильтры: неизвестный способ/статус и перевёрнутые границы — 400")
+    void searchValidation() {
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class, () -> paymentService.search(
+                new PaymentFilter(null, "bitcoin", null, null, null, null, null, null))).getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class, () -> paymentService.search(
+                new PaymentFilter(null, null, "lost", null, null, null, null, null))).getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class, () -> paymentService.search(
+                new PaymentFilter(null, null, null, LocalDate.of(2026, 11, 10), LocalDate.of(2026, 11, 1),
+                        null, null, null))).getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class, () -> paymentService.search(
+                new PaymentFilter(null, null, null, null, null, new BigDecimal("100"), new BigDecimal("10"),
+                        null))).getStatusCode());
+        verifyNoInteractions(paymentRepository);
     }
 
     private RefundEntity refund(Long id, String amount) {

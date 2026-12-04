@@ -4,6 +4,8 @@ import com.hotelbooking.booking.db.BookingEntity;
 import com.hotelbooking.booking.db.BookingRepository;
 import com.hotelbooking.booking.model.BookingDto;
 import com.hotelbooking.booking.model.BookingState;
+import com.hotelbooking.payment.model.BookingBalanceDto;
+import com.hotelbooking.payment.service.PaymentService;
 import com.hotelbooking.room.model.CleaningState;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
@@ -25,9 +27,11 @@ public class BookingService {
     public static final Set<BookingState> ACTIVE_STATES = Set.of(BookingState.CONFIRMED, BookingState.CHECKEDIN);
 
     private final BookingRepository bookingRepository;
+    private final PaymentService paymentService;
 
-    public BookingService(BookingRepository bookingRepository) {
+    public BookingService(BookingRepository bookingRepository, PaymentService paymentService) {
         this.bookingRepository = bookingRepository;
+        this.paymentService = paymentService;
     }
 
     @Cacheable("bookings")
@@ -107,6 +111,13 @@ public class BookingService {
         if (booking.getState() != BookingState.CHECKEDIN) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Выселить можно только заселённого гостя");
+        }
+        // Гостя с долгом не выпускаем: сначала оплата остатка на вкладке Payments
+        BookingBalanceDto balance = paymentService.balance(id);
+        if (balance != null && balance.balance() != null && balance.balance().signum() > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Гость не может выехать: долг по брони #" + id + " составляет " + balance.balance()
+                            + ". Примите оплату на вкладке Payments.");
         }
         booking.setState(BookingState.CHECKEDOUT);
         booking.setCheckedOutAt(OffsetDateTime.now());
