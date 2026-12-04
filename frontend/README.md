@@ -1,28 +1,28 @@
 # Hotel Booking System — Frontend Prototype
 
-Этот модуль представляет собой прототип интерфейса (Mock UI) для проекта **Hotel Booking System**.
+This module is a mock UI prototype for the **Hotel Booking System** project.
 
-## Реализованный функционал:
+## Implemented features
 1. **Front-Desk Dashboard (Aruzhan Tanatar):**
-   - Очередь приоритетного заселения гостей (выборка комнат со статусом `Cleaned`).
-   - Функция автоматического оформления Check-in.
-   - Модуль валидации паспорта (Regex-проверка).
+   - Priority guest check-in queue (rooms with `Cleaned` status).
+   - Automatic check-in.
+   - Passport validation module (regex check).
 2. **Housekeeping Dashboard (Zeinetula Ayan):**
-   - Интерфейс для службы клининга.
-   - Переключение 3 статусов комнат: `Cleaned`, `Cleaning`, `Dirty`.
+   - Housekeeping staff interface.
+   - Switch between three room statuses: `Cleaned`, `Cleaning`, and `Dirty`.
 
-## Инструкция по запуску:
-Откройте файл `index.html` в любом современном браузере.
+## Run
+Open `index.html` in any modern browser.
 
-## Админ-панель
+## Admin panel
 
-Откройте **Administration** на стойке регистрации или перейдите на `http://localhost:3000/admin.html`. Панель показывает статистику по отелям и датам. Администратор может формировать отчёты, редактировать номера, управлять отелями и отзывами, отменять и архивировать бронирования. Инструкция по запуску отдельной демонстрационной базы находится в [руководстве Week 13](../docs/week13/DEMO_GUIDE.md).
+Open **Administration** from the front desk or visit `http://localhost:3000/admin.html`. The panel shows statistics by hotel and date. Administrators can generate reports, edit rooms, manage hotels and reviews, and cancel or archive bookings. Instructions for starting a separate demo database are in the [Week 13 guide](../docs/week13/DEMO_GUIDE.md).
 
-Запустите из корня проекта, указав учетные данные для входа и параметры PostgreSQL в `.env`.
+Run the application from the project root after setting the sign-in credentials and PostgreSQL parameters in `.env`.
 
-Для запуска нужен JDK 26. Если на macOS установлено несколько версий Java, выполните `export JAVA_HOME="$(/usr/libexec/java_home -v 26 -F)"` перед запуском Maven.
+JDK 26 is required. If multiple Java versions are installed on macOS, run `export JAVA_HOME="$(/usr/libexec/java_home -v 26 -F)"` before running Maven.
 
-Если локальный PostgreSQL уже слушает порт 5432, добавьте в `.env` строку `HOTEL_POSTGRES_PORT=55413`. Docker и Spring Boot используют эту настройку для подключения к одному порту.
+If a local PostgreSQL instance is already using port 5432, add `HOTEL_POSTGRES_PORT=55413` to `.env`. Docker and Spring Boot use this setting to connect through the same port.
 
 ```sh
 set -a
@@ -34,4 +34,4 @@ docker compose up -d
 (cd backend && bash ./mvnw spring-boot:run)
 ```
 
-Указанные учетные данные используются для входа на стойке регистрации и в админ-панели. Все API-маршруты защищены HTTP Basic Authentication. Для административных маршрутов требуется роль `ADMIN`. Liquibase применяет новые миграции при запуске бэкенда.
+The configured credentials are used to sign in to the front desk and admin panel. All API routes are protected with HTTP Basic Authentication. Admin routes require the `ADMIN` role. Liquibase applies new migrations when the backend starts.

@@ -1,68 +1,64 @@
-# Двойное бронирование, продление брони, возврат денег
+# Double Booking Prevention, Booking Extensions, and Refunds
 
-## 1. Защита от двойного бронирования
+## 1. Double booking prevention
 
-Один номер нельзя забронировать двум гостям на пересекающиеся даты. Защита в два слоя:
+A room cannot be booked by two guests for overlapping dates. This is enforced in two layers:
 
-1. **Блокировка номера в приложении.** `BookingService.create` и `extend` сначала блокируют строку номера
-   (`SELECT … FOR UPDATE`, метод `BookingRepository.lockRoom`), потом проверяют пересечения.
-   Два одновременных запроса на один номер выполняются по очереди, и второй видит бронь первого → `409`.
-2. **Ограничение в базе данных** (миграция `006`): `EXCLUDE USING gist` по `room_id` и периоду
-   `[expected_arrival, expected_departure)` для броней в статусах `CONFIRMED` и `CHECKEDIN`.
-   Даже если проверку в коде обойти, PostgreSQL не сохранит пересекающуюся бронь.
-   `DatabaseConflictErrors` превращает эту ошибку в `409 "Номер уже занят на эти даты"` вместо `500`.
+1. **Application-level room lock.** `BookingService.create` and `extend` first lock the room row
+   (`SELECT … FOR UPDATE`, via `BookingRepository.lockRoom`) and then check for overlaps.
+   Concurrent requests for the same room are serialized, so the second request sees the first booking and returns `409`.
+2. **Database constraint** (migration `006`): `EXCLUDE USING gist` on `room_id` and the
+   `[expected_arrival, expected_departure)` period for bookings in `CONFIRMED` and `CHECKEDIN` states.
+   Even if the application check is bypassed, PostgreSQL will reject overlapping bookings.
+   `DatabaseConflictErrors` maps this error to `409 "Room is already booked for these dates"` instead of `500`.
 
-Периоды полуоткрытые: выезд в 12:00 и заезд другого гостя в 12:00 того же дня — не пересечение.
+The periods are half-open: a checkout at 12:00 and another guest's check-in at 12:00 on the same day do not overlap.
 
-Миграция `006` перед созданием ограничения отменяет (`CANCELLED`) более поздние брони, которые уже пересекаются
-в старых данных, иначе ограничение не создастся.
+Before creating the constraint, migration `006` cancels (`CANCELLED`) later bookings that overlap in existing data; otherwise, the constraint could not be created.
 
-## 2. Продление брони
+## 2. Booking extensions
 
-`POST /api/bookings/{id}/extend`, тело: `{"newDeparture": "2026-12-05T12:00:00+05:00"}`
+`POST /api/bookings/{id}/extend`, body: `{"newDeparture": "2026-12-05T12:00:00+05:00"}`
 
-| Условие | Ответ |
+| Condition | Response |
 |---|---|
-| Нет новой даты | 400 |
-| Бронь не `CONFIRMED` и не `CHECKEDIN` | 409 |
-| Новая дата не позже текущей или уже в прошлом | 400 |
-| Всего больше 30 ночей (`MAX_STAY_NIGHTS`) | 400 |
-| Номер занят на добавленные ночи | 409 + с какой даты занят и до какой даты можно продлить |
-| Всё в порядке | 200 + бронь с новыми `nights` и `totalPrice` |
+| No new date provided | 400 |
+| Booking is not `CONFIRMED` or `CHECKEDIN` | 409 |
+| New date is not later than the current date or is in the past | 400 |
+| Stay exceeds 30 nights (`MAX_STAY_NIGHTS`) | 400 |
+| Room is unavailable for the added nights | 409 + the unavailable date and the latest available extension date |
+| Valid request | 200 + booking with updated `nights` and `totalPrice` |
 
-Лимит 30 ночей действует и при создании брони.
+The 30-night limit also applies when creating a booking.
 
-На фронтенде: раздел **New Booking → Manage a Booking** (просмотр, продление, отмена).
+In the frontend: **New Booking → Manage a Booking** (view, extend, or cancel a booking).
 
-## 3. Возврат денег по правилам отмены
+## 3. Refunds under the cancellation policy
 
-Стоимость брони = ночи × `price_per_night` номера. Процент зависит от того, за сколько до заезда отменили
-(время отмены сохраняется в новой колонке `bookings.cancelled_at`):
+Booking cost = nights × the room's `price_per_night`. The refund percentage depends on how long before check-in the booking is cancelled (the cancellation time is stored in the new `bookings.cancelled_at` column):
 
-| Отмена до заезда | Возврат |
+| Time before check-in | Refund |
 |---|---|
-| 7 дней и больше | 100% |
-| от 3 до 7 дней | 50% |
-| меньше 3 дней или после заезда | 0% |
+| 7 days or more | 100% |
+| 3 to 7 days | 50% |
+| Less than 3 days or after check-in | 0% |
 
-Правила (`RefundPolicy`):
-- возврат только по **отменённой** брони;
-- **один** возврат на бронь (возврат в статусе `FAILED` можно повторить);
-- сумма считается сервером.
+Policy (`RefundPolicy`):
+- Refunds are available only for **cancelled** bookings.
+- Only **one** refund is allowed per booking (a refund with `FAILED` status can be retried).
+- The server calculates the amount.
 
 API:
-- `GET /api/bookings/{id}/refund/quote` — сколько вернут и почему (ничего не сохраняет; для неотменённой брони
-  показывает, сколько вернут, если отменить сейчас);
-- `POST /api/bookings/{id}/refund`, тело необязательно: `{"reason": "…"}` — оформляет возврат (`COMPLETED`);
-- `POST /api/refunds` (ручной ввод) теперь тоже проверяет: сумма > 0 (исправлен BUG-2), бронь отменена,
-  возврата ещё не было, сумма не больше положенной по правилам.
+- `GET /api/bookings/{id}/refund/quote` — returns the estimated refund and reason (does not save anything; for an active booking, shows the refund amount if cancelled now).
+- `POST /api/bookings/{id}/refund`, optional body: `{"reason": "…"}` — issues a refund (`COMPLETED`).
+- `POST /api/refunds` (manual entry) also validates that the amount is greater than 0 (BUG-2 fix), the booking is cancelled, no refund exists, and the amount does not exceed the policy limit.
 
-На фронтенде: раздел **Billing & Refunds** — кнопка Calculate показывает расчёт, Issue Refund оформляет возврат.
+In the frontend: **Billing & Refunds** — **Calculate** shows the estimate, and **Issue Refund** processes the refund.
 
-## 4. Тесты
+## 4. Tests
 
-Добавлены тесты 69–94: `BookingExtendAndOverlapTest`, `RefundPolicyTest`, `RefundPolicyServiceTest`,
-`ExtendAndRefundEndpointsTest`. Тест 68 (BUG-2) включён обратно.
+Tests 69–94 were added: `BookingExtendAndOverlapTest`, `RefundPolicyTest`, `RefundPolicyServiceTest`,
+and `ExtendAndRefundEndpointsTest`. Test 68 (BUG-2) was re-enabled.
 
 ```
 cd backend

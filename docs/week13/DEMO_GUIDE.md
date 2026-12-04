@@ -60,15 +60,15 @@ SQL
 
 > This week I added a dashboard and reports to our hotel administration panel. The dashboard shows real information from PostgreSQL, including bookings, room cleaning status, refunds, and published reviews. An administrator can choose a hotel and a date range to compare activity. The inventory cards show how many rooms and hotels exist today. In Reports, the administrator can preview the filtered data, download a CSV for Excel, or print the report. I also added room editing and booking management. A room can have the same number at different hotels. The system follows the booking rules and records changes in the booking history. These features help staff find information faster and manage bookings with fewer mistakes.
 
-## Короткие ответы на вопросы преподавателя
+## Brief answers to instructor questions
 
-| Вопрос | Ответ |
+| Question | Answer |
 | --- | --- |
-| Где считаются показатели? | PostgreSQL считает количество записей и средний рейтинг. Браузер получает готовые числа и строит графики. |
-| Что меняется при выборе даты? | Дата ограничивает бронирования и отзывы по времени создания, а возвраты по дате обработки. Текущее число номеров зависит только от выбранного отеля. |
-| Как защищены отчёты? | Сервер проверяет роль администратора. В отчётах отсутствуют номера паспортов и телефоны. В CSV потенциальные формулы записываются как текст. |
-| Почему можно создать одинаковый номер в двух отелях? | PostgreSQL проверяет уникальность пары из идентификатора отеля и номера комнаты. |
-| Когда можно удалить комнату? | Если на комнату нет ссылок в бронированиях и архиве. Это проверяется ограничениями базы данных. |
-| Зачем нужен Liquibase? | Он выполняет новые изменения структуры по порядку и хранит историю уже применённых изменений. При обновлении старые записи сохраняются. |
-| Какие данные есть в истории? | Триггер базы данных записывает старый статус, новый статус и время изменения. Для старых записей видны даты, которые уже были сохранены. |
-| Почему нет выручки и процента загрузки? | В проверенной версии ветки main нет интегрированных платежей. Для исторической загрузки нужны полные фактические даты заселения и данные о доступных номерах за каждый день. |
+| Where are metrics calculated? | PostgreSQL counts records and calculates the average rating. The browser receives the results and renders the charts. |
+| What changes when a date range is selected? | The range filters bookings and reviews by creation time, and refunds by processing date. The current room count depends only on the selected hotel. |
+| How are reports protected? | The server checks the administrator role. Reports do not include passport numbers or phone numbers. Potential formulas in CSV files are written as text. |
+| Why can two hotels have rooms with the same number? | PostgreSQL enforces uniqueness on the combination of hotel ID and room number. |
+| When can a room be deleted? | When no bookings or archive records reference it. Database constraints enforce this. |
+| Why is Liquibase used? | It applies schema changes in order and tracks which changes have already been applied. Existing records are preserved during updates. |
+| What does the history contain? | A database trigger records the previous state, new state, and change time. Existing records show the dates already stored. |
+| Why are revenue and occupancy rate not shown? | The reviewed version of the `main` branch does not include integrated payments. Historical occupancy requires complete actual check-in dates and daily room availability data. |

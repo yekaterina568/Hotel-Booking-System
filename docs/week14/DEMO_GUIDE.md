@@ -62,6 +62,6 @@ SELECT conname FROM pg_constraint WHERE conname = 'excl_bookings_room_no_overlap
 SQL
 ```
 
-## Короткое объяснение для защиты
+## Short presentation script
 
-> На четырнадцатой неделе я добавил панель администратора стойки регистрации и календарь бронирований. По вертикали показаны номера, по горизонтали — даты. Каждая бронь занимает дни от заезда до ночи перед выездом. Сотрудник может выбрать отель, тип и номер комнаты, открыть бронь или создать новую из свободной ячейки. PostgreSQL проверяет пересечение дат и запрещает двойное бронирование даже при одновременных запросах. Заселение, выселение, продление, отмена и возврат используют существующую логику системы. После выселения номер помечается для уборки, а ключ-карта деактивируется. Spring Security разрешает работу с календарём сотруднику стойки и администратору. Доступ к отчётам и изменению цен остаётся у администратора.
+> In week 14, I added a receptionist panel and a reservation calendar. Rooms are shown vertically and dates horizontally. Each booking covers the nights from arrival through the night before departure. Staff can select a hotel, room type, and room; open a booking; or create one from an available calendar cell. PostgreSQL checks for overlapping dates and prevents double bookings, including concurrent requests. Check-in, check-out, extensions, cancellations, and refunds use the existing system logic. After checkout, the room is marked for cleaning and the keycard is deactivated. Spring Security grants calendar access to reception staff and administrators. Reports and price changes remain restricted to administrators.

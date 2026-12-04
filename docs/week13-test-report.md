@@ -1,48 +1,48 @@
-# Отчёт о тестировании — неделя 13
+# Week 13 Test Report
 
-**Автор:** Маханбет Іскендір (24B031880)
-**Задача:** тесты на админ-панель и новые функции, отчёт об ошибках.
+**Author:** Makhambet Iskendir (24B031880)<br>
+**Task:** Test the admin panel and new features, and report bugs.
 
-## 1. Что я протестировал (15 тестов, № 54–68)
+## 1. Tests performed (15 tests, #54–68)
 
-| № | Что проверяет |
+| # | Coverage |
 |---|---|
-| 54–57 | Админка, отели: список, создание, отель без названия → ошибка 400, основной отель нельзя удалить → 409 |
-| 58–60 | Админка, отзывы: публикация, оценка больше 5 → ошибка 400, удаление |
-| 61–63 | Админка, таблицы: брони, ключ-карты, гости |
-| 64 | Проверка входа (логин и пароль) |
-| 65–66 | Новые функции: поиск комнат без даты выезда → 400, заселение в убранный номер работает |
-| 67–68 | Тесты, которые нашли баги (см. раздел 3) |
+| 54–57 | Admin, hotels: list, create, hotel without a name → 400, primary hotel cannot be deleted → 409 |
+| 58–60 | Admin, reviews: publish, rating above 5 → 400, delete |
+| 61–63 | Admin tables: bookings, keycards, guests |
+| 64 | Sign-in validation (username and password) |
+| 65–66 | New features: room search without a checkout date → 400, check-in to a cleaned room succeeds |
+| 67–68 | Tests that found bugs (see section 3) |
 
-Код приложения я не менял, только добавил тесты.
+I changed no application code; I only added tests.
 
-## 2. Ошибки, которые были при работе, и как я их решил
+## 2. Issues encountered and how they were resolved
 
-**Ошибка 1. Тесты не запускались.**
-При запуске вышла ошибка `BUILD FAILURE: release version 26 not supported`.
-Причина: в проекте указана Java 26, а у меня на ноутбуке Java 21.
-Решение: запускаю тесты с параметром `-Djava.version=21`. Общий файл `pom.xml` не трогал, чтобы не сломать сборку у других.
+**Issue 1: Tests would not start.**
+Running them produced `BUILD FAILURE: release version 26 not supported`.
+Cause: the project specifies Java 26, but my laptop has Java 21.
+Resolution: run tests with `-Djava.version=21`. I did not change the shared `pom.xml` to avoid breaking builds for others.
 
-**Ошибка 2. Тест №67 не прошёл.**
-Тест проверяет, что гостя нельзя заселить в грязный номер. Ожидал ошибку 409, а программа гостя заселила.
-Сначала я проверил, не ошибся ли в самом тесте. Тест оказался правильным, а проблема в коде: метод заселения не проверяет, убран ли номер.
-Решение: сообщил команде (это баг для разработчиков). Тест пометил `@Disabled`, чтобы сборка не ломалась, пока баг не исправят.
-Так же нашёлся баг в тесте №68 (возврат с минусовой суммой).
+**Issue 2: Test #67 failed.**
+The test verifies that a guest cannot be checked into a dirty room. It expected a 409 error, but the application checked the guest in.
+I first verified that the test itself was correct. The issue was in the code: the check-in method does not verify whether the room has been cleaned.
+Resolution: I reported the developer bug to the team. I marked the test `@Disabled` to keep the build passing until the issue is fixed.
+Test #68 also uncovered a bug involving a refund with a negative amount.
 
-## 3. Найденные баги (передал разработчикам)
+## 3. Bugs found (reported to developers)
 
-| Баг | Где | Что не так | Тест |
+| Bug | Location | Description | Test |
 |---|---|---|---|
-| BUG-1 | `BookingService.checkIn` | Можно заселить гостя в грязный номер | 67 |
-| BUG-2 | `RefundService.create` | Можно создать возврат с суммой меньше нуля | 68 |
+| BUG-1 | `BookingService.checkIn` | A guest can be checked into a dirty room | 67 |
+| BUG-2 | `RefundService.create` | A refund can be created with a negative amount | 68 |
 
-Когда разработчики исправят баг, нужно убрать строку `@Disabled`, и тест должен пройти.
+After the developers fix the bug, remove the `@Disabled` annotation and the test should pass.
 
-## 4. Результат
+## 4. Result
 
 ```
 Tests run: 68, Failures: 0, Errors: 0, Skipped: 2
 BUILD SUCCESS
 ```
 
-Пропущены 2 теста — это тесты на баги из раздела 3.
+Two tests were skipped; these are the bug tests described in section 3.
