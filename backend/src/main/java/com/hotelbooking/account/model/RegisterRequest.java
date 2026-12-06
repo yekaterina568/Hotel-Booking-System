@@ -4,8 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * Self-registration of a guest. A guest who has already stayed at the hotel registers with the same passport
- * and the phone left at the front desk, and the new login is linked to the existing profile and bookings.
+ * Self-registration creates a new guest profile. Reception links accounts for existing profiles.
  * Name, passport and phone formats are checked by GuestService, the same rules as at the front desk.
  */
 public record RegisterRequest(

@@ -1,6 +1,7 @@
 package com.hotelbooking.account.model;
 
 import com.hotelbooking.booking.model.BookingState;
+import com.hotelbooking.booking.model.PricingStatus;
 import com.hotelbooking.room.model.RoomType;
 
 import java.math.BigDecimal;
@@ -26,7 +27,8 @@ public record MyBooking(
         OffsetDateTime checkedOutAt,
         OffsetDateTime cancelledAt,
         boolean canCancel,
-        boolean canReview
+        boolean canReview,
+        PricingStatus priceStatus
 ) {
     public record Hotel(Long hotelId, String name, String city, String address) {
     }

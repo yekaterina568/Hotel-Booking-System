@@ -20,6 +20,7 @@ import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.UUID;
 
 @Getter
 @Setter
@@ -53,4 +54,7 @@ public class PaymentEntity {
 
     @Column(name = "processed_at")
     private OffsetDateTime processedAt;
+
+    @Column(name = "idempotency_key")
+    private UUID idempotencyKey;
 }

@@ -36,7 +36,7 @@ public class RefundEntity {
     @JoinColumn(name = "booking_id")
     private BookingEntity booking;
 
-    @Column(name = "amount")
+    @Column(name = "amount", precision = 12, scale = 2)
     private BigDecimal amount;
 
     @Column(name = "refund_reason")

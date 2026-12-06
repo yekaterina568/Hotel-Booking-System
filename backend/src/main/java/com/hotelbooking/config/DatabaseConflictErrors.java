@@ -27,6 +27,11 @@ public class DatabaseConflictErrors {
     static final String NO_OVERLAP_CONSTRAINT = "excl_bookings_room_no_overlap";
     static final String UNIQUE_PASSPORT_CONSTRAINT = "guests_passport_num_key";
 
+    @ExceptionHandler(ApiProblem.class)
+    public ResponseEntity<ProblemDetail> handle(ApiProblem exception) {
+        return ResponseEntity.status(exception.getStatusCode()).body(exception.getBody());
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ProblemDetail> handle(DataIntegrityViolationException exception, HttpServletRequest request) {
         Throwable cause = NestedExceptionUtils.getMostSpecificCause(exception);
@@ -39,7 +44,7 @@ public class DatabaseConflictErrors {
         } else {
             detail = "Операция нарушает ограничения базы данных";
         }
-        log.warn("Database constraint violation: {}", text);
+        log.warn("Database rejected a write due to a constraint violation");
         ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, detail);
         body.setInstance(URI.create(request.getRequestURI()));
         return ResponseEntity.status(HttpStatus.CONFLICT).body(body);

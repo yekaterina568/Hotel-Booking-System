@@ -3,6 +3,8 @@ package com.hotelbooking.refund.service;
 import com.hotelbooking.booking.db.BookingEntity;
 import com.hotelbooking.booking.db.BookingRepository;
 import com.hotelbooking.booking.model.BookingState;
+import com.hotelbooking.payment.db.PaymentRepository;
+import com.hotelbooking.payment.model.PaymentState;
 import com.hotelbooking.refund.db.RefundEntity;
 import com.hotelbooking.refund.db.RefundRepository;
 import com.hotelbooking.refund.model.RefundDto;
@@ -40,13 +42,15 @@ class RefundPolicyServiceTest {
     private BookingRepository bookingRepository;
     @Mock
     private RefundRepository refundRepository;
+    @Mock
+    private PaymentRepository paymentRepository;
 
     private RefundPolicyService service;
 
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(NOW.toInstant(), ZoneOffset.ofHours(5));
-        service = new RefundPolicyService(bookingRepository, refundRepository, clock);
+        service = new RefundPolicyService(bookingRepository, refundRepository, paymentRepository, clock);
     }
 
     private BookingEntity booking(BookingState state, OffsetDateTime cancelledAt) {
@@ -60,19 +64,19 @@ class RefundPolicyServiceTest {
         b.setExpectedDeparture(ARRIVAL.plusDays(2));
         b.setState(state);
         b.setCancelledAt(cancelledAt);
+        b.setAgreedTotal(new BigDecimal("200.00"));
         return b;
     }
 
     private void bookingIs(BookingEntity b) {
-        when(bookingRepository.lockBooking(5L)).thenReturn(5L);
-        when(bookingRepository.findById(5L)).thenReturn(Optional.of(b));
+        when(bookingRepository.lockById(5L)).thenReturn(Optional.of(b));
     }
 
     @Test
     @DisplayName("84. Cancelled 20 days before arrival: refund of the full 200.00 is saved as COMPLETED")
     void requestRefund_earlyCancellation_savesFullRefund() {
         bookingIs(booking(BookingState.CANCELLED, NOW));
-        when(refundRepository.existsByBooking_BookingIdAndStateIn(eq(5L), anyCollection())).thenReturn(false);
+        when(paymentRepository.totalByState(5L, PaymentState.COMPLETED)).thenReturn(new BigDecimal("200.00"));
         when(refundRepository.save(any(RefundEntity.class))).thenAnswer(inv -> inv.getArgument(0));
 
         RefundDto result = service.requestRefund(5L, "Flight cancelled");
@@ -81,7 +85,7 @@ class RefundPolicyServiceTest {
         assertEquals(RefundState.COMPLETED, result.state());
         assertEquals(5L, (long) result.bookingId());
         assertNotNull(result.processedAt());
-        assertTrue(result.refundReason().contains("100%"));
+        assertEquals("Flight cancelled", result.refundReason());
     }
 
     @Test
@@ -100,7 +104,7 @@ class RefundPolicyServiceTest {
     @DisplayName("86. A second refund for the same booking is refused (409)")
     void requestRefund_alreadyRefunded_returns409() {
         bookingIs(booking(BookingState.CANCELLED, NOW));
-        when(refundRepository.existsByBooking_BookingIdAndStateIn(eq(5L), anyCollection())).thenReturn(true);
+        when(refundRepository.totalByStates(eq(5L), anyCollection())).thenReturn(new BigDecimal("200.00"));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> service.requestRefund(5L, null));
@@ -113,8 +117,6 @@ class RefundPolicyServiceTest {
     @DisplayName("87. Cancelled 1 day before arrival: no refund by the rules (409)")
     void requestRefund_lastMinuteCancellation_returns409() {
         bookingIs(booking(BookingState.CANCELLED, ARRIVAL.minusDays(1)));
-        when(refundRepository.existsByBooking_BookingIdAndStateIn(eq(5L), anyCollection())).thenReturn(false);
-
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> service.requestRefund(5L, null));
 
@@ -126,7 +128,7 @@ class RefundPolicyServiceTest {
     @DisplayName("88. Manual refund bigger than the rules allow is refused (400)")
     void validateManualRefund_tooMuch_returns400() {
         bookingIs(booking(BookingState.CANCELLED, ARRIVAL.minusDays(5)));   // 50% of 200.00 = 100.00
-        when(refundRepository.existsByBooking_BookingIdAndStateIn(eq(5L), anyCollection())).thenReturn(false);
+        when(paymentRepository.totalByState(5L, PaymentState.COMPLETED)).thenReturn(new BigDecimal("200.00"));
         BookingEntity ref = new BookingEntity();
         ref.setBookingId(5L);
         RefundEntity refund = new RefundEntity();
@@ -154,11 +156,12 @@ class RefundPolicyServiceTest {
     @DisplayName("90. Quote of an already refunded booking says it isn't eligible any more")
     void quote_alreadyRefunded_notEligible() {
         when(bookingRepository.findById(5L)).thenReturn(Optional.of(booking(BookingState.CANCELLED, NOW)));
-        when(refundRepository.existsByBooking_BookingIdAndStateIn(eq(5L), anyCollection())).thenReturn(true);
+        when(paymentRepository.totalByState(5L, PaymentState.COMPLETED)).thenReturn(new BigDecimal("200.00"));
+        when(refundRepository.totalByStates(eq(5L), anyCollection())).thenReturn(new BigDecimal("200.00"));
 
         RefundQuote quote = service.quote(5L);
 
         assertFalse(quote.eligible());
-        assertEquals(new BigDecimal("200.00"), quote.refundAmount());
+        assertEquals(new BigDecimal("0.00"), quote.refundAmount());
     }
 }

@@ -23,12 +23,18 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/auth/check", "/api/auth/me").authenticated()
                         // Guest self-registration for the personal account; everything under /api/me needs a guest login.
                         .requestMatchers(HttpMethod.POST, "/api/account/register").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/public/hotels", "/api/public/hotels/*/reviews").permitAll()
                         .requestMatchers("/api/me", "/api/me/**").hasRole("GUEST")
+                        .requestMatchers(HttpMethod.GET, "/api/housekeeping/rooms")
+                        .hasAnyRole("HOUSEKEEPING", "ADMIN", "RECEPTIONIST")
+                        .requestMatchers(HttpMethod.PATCH, "/api/housekeeping/rooms/*")
+                        .hasAnyRole("HOUSEKEEPING", "ADMIN")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET,
                                 "/api/reception/**",
                                 "/api/rooms", "/api/rooms/*",
                                 "/api/bookings", "/api/bookings/*", "/api/bookings/*/refund/quote",
+                                "/api/bookings/*/finance",
                                 "/api/guests", "/api/guests/*",
                                 "/api/refunds", "/api/refunds/page", "/api/refunds/*",
                                 "/api/payments", "/api/payments/*",

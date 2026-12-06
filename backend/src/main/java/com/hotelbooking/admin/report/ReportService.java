@@ -20,6 +20,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -64,25 +65,28 @@ public class ReportService {
         Query query = prepare(type, filters, status);
         List<Field> summary = summary(query);
         var parameters = query.parameters().addValue("limit", PAGE_SIZE).addValue("offset", (page - 1L) * PAGE_SIZE);
-        return new Preview(type.title, OffsetDateTime.now(zone), filters(query), summary, type.columns,
+        return new Preview(type.title, OffsetDateTime.now(zone), filters(query, UnaryOperator.identity()), summary, type.columns,
                 repository.preview(type, query.source(), parameters), ((Number) summary.getFirst().value()).longValue(),
                 page, PAGE_SIZE);
     }
 
     @Transactional(readOnly = true)
-    public void writeCsv(Query query, OutputStream output) throws IOException {
+    public void writeCsv(Query query, String language, OutputStream output) throws IOException {
+        var locale = new ReportLocale(language, zone);
         var writer = new OutputStreamWriter(output, StandardCharsets.UTF_8);
         writer.write('\ufeff');
-        csvRow(writer, query.type().columns);
+        csvRow(writer, query.type().columns.stream().map(locale::text).toList());
         exportRows(query, row -> csvRow(writer, row));
         writer.flush();
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public void writePrint(Query query, OutputStream output) throws IOException {
+    public void writePrint(Query query, String language, OutputStream output) throws IOException {
+        var locale = new ReportLocale(language, zone);
+        var title = html(locale.text(query.type().title));
         var writer = new OutputStreamWriter(output, StandardCharsets.UTF_8);
         writer.write("""
-                <!doctype html><html lang="en"><meta charset="utf-8">
+                <!doctype html><html lang="%s"><meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1">
                 <title>%s</title>
                 <style>
@@ -91,33 +95,37 @@ public class ReportService {
                 th{background:#e8eff7}tr{break-inside:avoid}
                 @media print{body{margin:0}.print-help{display:none}thead{display:table-header-group}}
                 </style>
-                <main><h1>%s</h1><p>Generated %s</p>
-                <p class="print-help">Use your browser’s Print command to print or save this report as a PDF.</p>
-                """.formatted(html(query.type().title), html(query.type().title), html(OffsetDateTime.now(zone))));
-        writeValues(writer, "Filters", filters(query));
+                <main><h1>%s</h1><p>%s %s</p>
+                <p class="print-help">%s</p>
+                """.formatted(locale.language(), title, title, html(locale.text("Generated")),
+                locale.formattedHtml("Generated", OffsetDateTime.now(zone).toInstant()),
+                html(locale.text("Use your browser’s Print command to print or save this report as a PDF."))));
+        writeValues(writer, "Filters", filters(query, locale::text), locale);
         var summary = summary(query);
-        writeValues(writer, "Summary", summary);
+        writeValues(writer, "Summary", summary, locale);
+        var columns = query.type().columns;
         writer.write("<table><thead>");
-        htmlRow(writer, query.type().columns, true);
+        htmlHeadings(writer, columns, locale);
         writer.write("</thead><tbody>");
         if (((Number) summary.getFirst().value()).longValue() == 0) {
-            writer.write("<tr><td colspan=\"" + query.type().columns.size() + "\">No records match the selected filters.</td></tr>");
+            writer.write("<tr><td colspan=\"" + columns.size() + "\">"
+                    + html(locale.text("No records match the selected filters.")) + "</td></tr>");
         }
-        exportRows(query, row -> htmlRow(writer, row, false));
+        exportRows(query, row -> htmlRow(writer, columns, row, locale));
         writer.write("</tbody></table></main></html>");
         writer.flush();
     }
 
-    private List<Field> filters(Query query) {
+    private List<Field> filters(Query query, UnaryOperator<String> text) {
         var filter = query.filter();
         var values = new ArrayList<Field>();
-        values.add(new Field("Hotel", query.hotelName()));
+        values.add(new Field("Hotel", filter.hotelId() == null ? text.apply("All hotels") : query.hotelName()));
         values.add(new Field(query.type() == ReportType.HOTELS ? "Booking status" : "Status",
-                query.status() == null ? "All statuses" : query.status()));
+                query.status() == null ? text.apply("All statuses") : query.status()));
         if (query.type().dateBasis != null) {
-            values.add(new Field("Date basis", query.type().dateBasis + " (" + zone.getId() + ")"));
-            values.add(new Field("From", filter.from() == null ? "Any date" : filter.from()));
-            values.add(new Field("Through", filter.to() == null ? "Any date" : filter.to()));
+            values.add(new Field("Date basis", text.apply(query.type().dateBasis) + " (" + zone.getId() + ")"));
+            values.add(new Field("From", filter.from() == null ? text.apply("Any date") : filter.from()));
+            values.add(new Field("Through", filter.to() == null ? text.apply("Any date") : filter.to()));
         }
         return values;
     }
@@ -128,7 +136,7 @@ public class ReportService {
             case ROOMS -> List.of("Rooms", "Cleaned");
             case HOTELS -> List.of("Hotels", "Rooms", "Bookings", "Published reviews");
             case REFUNDS -> List.of("Refunds", "Completed refund amount", "Without processed date");
-            case REVIEWS -> List.of("Reviews", "Published", "Average rating of matching reviews");
+            case REVIEWS -> List.of("Reviews", "Published", "Average rating of published reviews");
         };
         var totals = repository.summary(query.type(), query.source(), query.parameters());
         var summary = new ArrayList<Field>();
@@ -172,18 +180,25 @@ public class ReportService {
         return "\"" + text.replace("\"", "\"\"") + "\"";
     }
 
-    private static void htmlRow(Writer writer, List<?> values, boolean heading) throws IOException {
-        String open = heading ? "<th scope=\"col\">" : "<td>";
-        String close = heading ? "</th>" : "</td>";
+    private static void htmlHeadings(Writer writer, List<String> columns, ReportLocale locale) throws IOException {
         writer.write("<tr>");
-        for (Object value : values) writer.write(open + html(value) + close);
+        for (String column : columns) writer.write("<th scope=\"col\">" + html(locale.text(column)) + "</th>");
         writer.write("</tr>");
     }
 
-    private static void writeValues(Writer writer, String heading, List<Field> values) throws IOException {
-        writer.write("<h2>" + html(heading) + "</h2><dl>");
+    private static void htmlRow(Writer writer, List<String> columns, List<?> values, ReportLocale locale) throws IOException {
+        writer.write("<tr>");
+        for (int index = 0; index < values.size(); index++) {
+            writer.write("<td>" + locale.formattedHtml(columns.get(index), values.get(index)) + "</td>");
+        }
+        writer.write("</tr>");
+    }
+
+    private static void writeValues(Writer writer, String heading, List<Field> values, ReportLocale locale) throws IOException {
+        writer.write("<h2>" + html(locale.text(heading)) + "</h2><dl>");
         for (Field value : values) {
-            writer.write("<dt>" + html(value.name()) + "</dt><dd>" + html(value.value()) + "</dd>");
+            writer.write("<dt>" + html(locale.text(value.name())) + "</dt><dd>"
+                    + locale.formattedHtml(value.name(), value.value()) + "</dd>");
         }
         writer.write("</dl>");
     }

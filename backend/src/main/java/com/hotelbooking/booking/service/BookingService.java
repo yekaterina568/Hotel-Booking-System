@@ -4,8 +4,10 @@ import com.hotelbooking.booking.db.BookingEntity;
 import com.hotelbooking.booking.db.BookingRepository;
 import com.hotelbooking.booking.model.BookingDto;
 import com.hotelbooking.booking.model.BookingState;
+import com.hotelbooking.config.ApiProblem;
 import com.hotelbooking.room.model.CleaningState;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
@@ -13,7 +15,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
@@ -32,6 +37,9 @@ public class BookingService {
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
     private final BookingRepository bookingRepository;
+
+    @Value("${hotel.reporting-zone}")
+    private String hotelZone = "Asia/Almaty";
 
     public BookingService(BookingRepository bookingRepository) {
         this.bookingRepository = bookingRepository;
@@ -81,7 +89,7 @@ public class BookingService {
                     "Дата выезда должна быть позже даты заезда");
         }
 
-        Long nights = BookingDto.countNights(arrival, departure);
+        long nights = countHotelNights(arrival, departure);
         if (nights > MAX_STAY_NIGHTS) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Максимальный срок проживания — " + MAX_STAY_NIGHTS + " ночей");
@@ -89,14 +97,19 @@ public class BookingService {
 
         // Double booking protection: lock the room first, so a parallel request for the same room
         // waits here and then sees this booking in its overlap check.
-        lockRoomOrThrow(booking.getRoom().getRoomId());
+        Long roomId = booking.getRoom().getRoomId();
+        lockRoomOrThrow(roomId);
         List<BookingEntity> overlapping = bookingRepository.findOverlapping(
-                booking.getRoom().getRoomId(), ACTIVE_STATES, arrival, departure);
+                roomId, ACTIVE_STATES, arrival, departure);
         if (!overlapping.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Номер уже занят на эти даты (бронь #" + overlapping.get(0).getBookingId() + ")");
+            throw new ApiProblem(HttpStatus.CONFLICT, "ROOM_UNAVAILABLE", "The room is already booked for these dates.");
         }
 
+        BigDecimal rate = bookingRepository.findRoomRate(roomId);
+        if (rate == null) {
+            throw new ApiProblem(HttpStatus.CONFLICT, "ROOM_RATE_UNAVAILABLE", "The room rate is unavailable.");
+        }
+        setAgreedPrice(booking, rate, nights, "ROOM_RATE_AT_CREATION");
         booking.setState(BookingState.CONFIRMED);
         booking.setCreatedAt(OffsetDateTime.now());
         booking.setCheckedOutAt(null);
@@ -113,6 +126,11 @@ public class BookingService {
         if (booking.getState() != BookingState.CONFIRMED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Заселить можно только подтверждённую бронь");
+        }
+        String cleaningState = booking.getRoom() == null ? null :
+                bookingRepository.lockRoomCleaningState(booking.getRoom().getRoomId());
+        if (!CleaningState.CLEANED.name().equals(cleaningState)) {
+            throw new ApiProblem(HttpStatus.CONFLICT, "ROOM_NOT_CLEANED", "The room must be cleaned before check-in.");
         }
         booking.setState(BookingState.CHECKEDIN);
         BookingDto checkedIn = BookingDto.fromEntity(bookingRepository.save(booking));
@@ -135,7 +153,7 @@ public class BookingService {
         booking.setState(BookingState.CHECKEDOUT);
         booking.setCheckedOutAt(OffsetDateTime.now());
         if (booking.getRoom() != null) {
-            booking.getRoom().setCleaningState(CleaningState.DIRTY);
+            bookingRepository.markRoomDirty(booking.getRoom().getRoomId());
         }
         bookingRepository.deactivateKeycards(id);
         BookingDto checkedOut = BookingDto.fromEntity(bookingRepository.save(booking));
@@ -190,9 +208,15 @@ public class BookingService {
         if (!newDeparture.isAfter(OffsetDateTime.now())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Новая дата выезда уже в прошлом");
         }
-        if (BookingDto.countNights(arrival, newDeparture) > MAX_STAY_NIGHTS) {
+        long newNights = countHotelNights(arrival, newDeparture);
+        if (newNights > MAX_STAY_NIGHTS) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Максимальный срок проживания — " + MAX_STAY_NIGHTS + " ночей");
+        }
+
+        if (booking.getAgreedNightlyRate() == null) {
+            throw new ApiProblem(HttpStatus.CONFLICT, "BOOKING_RATE_UNCONFIRMED",
+                    "An administrator must confirm the original nightly rate before extending this booking.");
         }
 
         Long roomId = booking.getRoom().getRoomId();
@@ -210,11 +234,39 @@ public class BookingService {
                             + firstConflict.getExpectedArrival().format(DATE_TIME));
         }
 
-        Long oldNights = BookingDto.countNights(arrival, currentDeparture);
+        Integer oldNights = booking.getPricedNights();
         booking.setExpectedDeparture(newDeparture);
+        setAgreedPrice(booking, booking.getAgreedNightlyRate(), newNights, booking.getPricingSource());
         BookingDto extended = BookingDto.fromEntity(bookingRepository.save(booking));
         log.info("Extended booking id={} from {} to {} nights", id, oldNights, extended.nights());
         return extended;
+    }
+
+    @Transactional
+    @CacheEvict(value = "bookings", allEntries = true)
+    public BookingDto confirmLegacyRate(Long id, BigDecimal rate, String source) {
+        BookingEntity booking = lockById(id);
+        if (booking.getAgreedNightlyRate() != null) {
+            throw new ApiProblem(HttpStatus.CONFLICT, "BOOKING_RATE_ALREADY_CONFIRMED",
+                    "The agreed rate is already recorded for this booking.");
+        }
+        long nights = countHotelNights(booking.getExpectedArrival(), booking.getExpectedDeparture());
+        setAgreedPrice(booking, rate, nights, "CONFIRMED: " + source.strip());
+        return BookingDto.fromEntity(bookingRepository.save(booking));
+    }
+
+    private static void setAgreedPrice(BookingEntity booking, BigDecimal rate, long nights, String source) {
+        BigDecimal nightly = rate.setScale(2, RoundingMode.HALF_UP);
+        booking.setAgreedNightlyRate(nightly);
+        booking.setPricedNights(Math.toIntExact(nights));
+        booking.setAgreedTotal(nightly.multiply(BigDecimal.valueOf(nights)));
+        booking.setPricingSource(source);
+    }
+
+    private long countHotelNights(OffsetDateTime arrival, OffsetDateTime departure) {
+        ZoneId zone = ZoneId.of(hotelZone);
+        return BookingDto.countNights(arrival.atZoneSameInstant(zone).toOffsetDateTime(),
+                departure.atZoneSameInstant(zone).toOffsetDateTime());
     }
 
     private void lockRoomOrThrow(Long roomId) {

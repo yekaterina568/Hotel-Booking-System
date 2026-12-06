@@ -151,7 +151,9 @@ class Week13PostgresTest {
     }
 
     private static void assertMergedChangesets(JdbcTemplate database) {
-        assertThat(database.queryForObject("SELECT count(*) FROM databasechangelog", Long.class)).isEqualTo(14);
+        assertThat(database.queryForList("SELECT id FROM databasechangelog", String.class)).contains(
+                "007-guest-accounts", "007-review-authorship", "008-payments",
+                "009-booking-pricing", "009-payment-operation-key", "009-refund-whole-stay-amount");
         assertThat(database.queryForList("""
                 SELECT conname FROM pg_constraint
                 WHERE connamespace = current_schema()::regnamespace
@@ -168,7 +170,7 @@ class Week13PostgresTest {
         assertThat(db.queryForObject("SELECT current_schema()", String.class)).isEqualTo(SCHEMA);
         db.execute("""
                 TRUNCATE hotels, rooms, guests, guest_accounts, bookings, bookings_archive, refunds, reviews,
-                         keycards, booking_status_history RESTART IDENTITY
+                         keycards, booking_status_history, payments RESTART IDENTITY
                 """);
         cache.getCacheNames().forEach(name -> cache.getCache(name).clear());
     }
@@ -249,6 +251,16 @@ class Week13PostgresTest {
         var print = request("GET", "/api/admin/reports/print" + filters, null, ADMIN);
         assertThat(print.statusCode()).isEqualTo(200);
         assertThat(print.body()).contains("Booking report", "Generated ", "Filters", "Summary", "CONFIRMED",
+                "&lt;script&gt;", "2026-02-10").doesNotContain("<script>", "TEST01", "000111");
+
+        var russianCsv = request("GET", "/api/admin/reports/export" + filters + "&lang=ru", null, ADMIN);
+        assertThat(russianCsv.statusCode()).isEqualTo(200);
+        assertThat(russianCsv.body()).startsWith("\ufeff\"Номер брони\",\"Отель\"")
+                .contains("\"CONFIRMED\"", "\"'  =SUM(1,2)");
+
+        var russianPrint = request("GET", "/api/admin/reports/print" + filters + "&lang=ru", null, ADMIN);
+        assertThat(russianPrint.statusCode()).isEqualTo(200);
+        assertThat(russianPrint.body()).contains("<html lang=\"ru\">", "Отчёт по бронированиям", "Фильтры",
                 "&lt;script&gt;", "2026-02-10").doesNotContain("<script>", "TEST01", "000111");
 
         assertThat(get("/api/admin/reports?type=ROOMS&hotelId=1&status=DIRTY").get("total").asInt()).isEqualTo(1);
@@ -383,6 +395,10 @@ class Week13PostgresTest {
         assertThat(extended.statusCode()).isEqualTo(200);
         assertThat(JSON.readTree(extended.body()).get("nights").asInt()).isEqualTo(3);
 
+        db.update("""
+                INSERT INTO payments (booking_id, amount, payment_method, state, processed_at)
+                VALUES (?, 360, 'CASH', 'COMPLETED', now())
+                """, id);
         assertThat(request("POST", "/api/admin/bookings/" + id + "/cancel", null, ADMIN).statusCode()).isEqualTo(204);
         assertThat(db.queryForObject("SELECT cancelled_at IS NOT NULL FROM bookings WHERE booking_id = ?", Boolean.class, id)).isTrue();
         assertThat(get("/api/admin/bookings/" + id).at("/history/0/newState").asString()).isEqualTo("CANCELLED");

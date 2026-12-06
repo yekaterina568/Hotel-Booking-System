@@ -23,12 +23,12 @@ import java.util.List;
 import java.util.Set;
 
 import static com.hotelbooking.reception.ReceptionData.*;
+import static com.hotelbooking.booking.service.StaySchedule.CHECK_IN;
+import static com.hotelbooking.booking.service.StaySchedule.CHECK_OUT;
 
 @Service
 class ReceptionService {
     private static final int MAX_CALENDAR_DAYS = 62;
-    private static final LocalTime CHECK_IN = LocalTime.of(14, 0);
-    private static final LocalTime CHECK_OUT = LocalTime.NOON;
     private static final Set<BookingState> DEFAULT_CALENDAR_STATES =
             Set.of(BookingState.CONFIRMED, BookingState.CHECKEDIN, BookingState.CHECKEDOUT);
 

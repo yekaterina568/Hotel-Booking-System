@@ -68,6 +68,7 @@ class BookingServiceTest {
     @DisplayName("1. A new booking always gets state CONFIRMED and a createdAt time")
     void create_setsConfirmedStateAndCreatedAt() {
         when(bookingRepository.lockRoom(10L)).thenReturn(10L);
+        when(bookingRepository.findRoomRate(10L)).thenReturn(room.getPricePerNight());
         saveReturnsArgument();
         BookingEntity request = booking(1L, BookingState.CANCELLED); // client tries to send another state
         request.setExpectedArrival(ARRIVAL);
@@ -83,6 +84,7 @@ class BookingServiceTest {
     @DisplayName("2. Created booking DTO contains guestId, roomId and arrival time")
     void create_returnsDtoWithIds() {
         when(bookingRepository.lockRoom(10L)).thenReturn(10L);
+        when(bookingRepository.findRoomRate(10L)).thenReturn(room.getPricePerNight());
         saveReturnsArgument();
         OffsetDateTime arrival = OffsetDateTime.parse("2026-11-20T14:00:00+05:00");
         BookingEntity request = booking(1L, null);
@@ -100,11 +102,26 @@ class BookingServiceTest {
     @DisplayName("3. Confirmed booking becomes CHECKEDIN after check-in")
     void checkIn_confirmedBooking_becomesCheckedIn() {
         when(bookingRepository.lockById(3L)).thenReturn(Optional.of(booking(3L, BookingState.CONFIRMED)));
+        when(bookingRepository.lockRoomCleaningState(10L)).thenReturn("CLEANED");
         saveReturnsArgument();
 
         BookingDto result = bookingService.checkIn(3L);
 
         assertEquals(BookingState.CHECKEDIN, result.state());
+    }
+
+    @Test
+    void checkIn_roomStillBeingCleaned_returns409() {
+        BookingEntity booking = booking(3L, BookingState.CONFIRMED);
+        when(bookingRepository.lockById(3L)).thenReturn(Optional.of(booking));
+        when(bookingRepository.lockRoomCleaningState(10L)).thenReturn("CLEANING");
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> bookingService.checkIn(3L));
+
+        assertEquals(409, exception.getStatusCode().value());
+        assertEquals(BookingState.CONFIRMED, booking.getState());
+        verify(bookingRepository, never()).save(any());
     }
 
     @Test
@@ -174,6 +191,7 @@ class BookingServiceTest {
     @DisplayName("24. Without a departure date the booking is for one night")
     void create_withoutDeparture_defaultsToOneNight() {
         when(bookingRepository.lockRoom(10L)).thenReturn(10L);
+        when(bookingRepository.findRoomRate(10L)).thenReturn(room.getPricePerNight());
         saveReturnsArgument();
         BookingEntity request = booking(1L, null);
         request.setExpectedArrival(ARRIVAL);
@@ -229,11 +247,15 @@ class BookingServiceTest {
     }
 
     @Test
-    @DisplayName("28. Total price = nights x price per night")
-    void dto_calculatesNightsAndTotalPrice() {
+    @DisplayName("28. DTO uses the agreement snapshot even when the room price changes")
+    void dto_readsAgreedNightsAndTotalPrice() {
         BookingEntity b = booking(1L, BookingState.CONFIRMED);
         b.setExpectedArrival(ARRIVAL);
         b.setExpectedDeparture(ARRIVAL.plusDays(3));
+        b.setPricedNights(3);
+        b.setAgreedNightlyRate(new BigDecimal("50.00"));
+        b.setAgreedTotal(new BigDecimal("150.00"));
+        room.setPricePerNight(new BigDecimal("100.00"));
 
         BookingDto dto = BookingDto.fromEntity(b);
 
@@ -253,7 +275,7 @@ class BookingServiceTest {
 
         assertEquals(BookingState.CHECKEDOUT, result.state());
         assertNotNull(result.checkedOutAt());
-        assertEquals(CleaningState.DIRTY, room.getCleaningState());
+        verify(bookingRepository).markRoomDirty(room.getRoomId());
         verify(bookingRepository).deactivateKeycards(5L);
     }
 

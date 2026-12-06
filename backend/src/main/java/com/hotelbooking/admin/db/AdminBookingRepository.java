@@ -1,6 +1,7 @@
 package com.hotelbooking.admin.db;
 
 import com.hotelbooking.booking.model.BookingState;
+import com.hotelbooking.booking.model.PricingStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -19,7 +20,7 @@ public class AdminBookingRepository {
             """;
     private static final String FIELDS = """
             SELECT b.booking_id, b.guest_id, r.room_id, r.room_number, h.hotel_id, h.name, b.state,
-                   b.created_at, b.expected_arrival, b.expected_departure, b.checked_out_at
+                   b.created_at, b.expected_arrival, b.expected_departure, b.checked_out_at, b.agreed_total
             """;
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -64,10 +65,11 @@ public class AdminBookingRepository {
     }
 
     private static BookingRow booking(ResultSet rs) throws SQLException {
+        var total = rs.getBigDecimal("agreed_total");
         return new BookingRow(rs.getLong("booking_id"), rs.getLong("guest_id"), rs.getLong("room_id"),
                 rs.getInt("room_number"), rs.getLong("hotel_id"), rs.getString("name"),
                 BookingState.valueOf(rs.getString("state")), rs.getObject("created_at", OffsetDateTime.class),
                 rs.getObject("expected_arrival", OffsetDateTime.class), rs.getObject("expected_departure", OffsetDateTime.class),
-                rs.getObject("checked_out_at", OffsetDateTime.class));
+                rs.getObject("checked_out_at", OffsetDateTime.class), total, PricingStatus.fromTotal(total));
     }
 }

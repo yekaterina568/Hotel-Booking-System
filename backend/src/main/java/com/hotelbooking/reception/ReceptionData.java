@@ -1,6 +1,7 @@
 package com.hotelbooking.reception;
 
 import com.hotelbooking.booking.model.BookingState;
+import com.hotelbooking.booking.model.PricingStatus;
 import com.hotelbooking.room.model.CleaningState;
 import com.hotelbooking.room.model.RoomType;
 
@@ -24,7 +25,7 @@ final class ReceptionData {
                        RoomType roomType, long hotelId, String hotel, BookingState state,
                        OffsetDateTime expectedArrival, OffsetDateTime expectedDeparture,
                        OffsetDateTime checkedOutAt, OffsetDateTime cancelledAt, long nights,
-                       BigDecimal totalPrice) {}
+                       BigDecimal totalPrice, PricingStatus priceStatus) {}
     record CalendarRoom(Room room, Set<LocalDate> unavailableDates) {}
     record CalendarStay(Reservation reservation, LocalDate startDate, LocalDate endDate) {}
     record Calendar(LocalDate from, LocalDate to, LocalDate today,

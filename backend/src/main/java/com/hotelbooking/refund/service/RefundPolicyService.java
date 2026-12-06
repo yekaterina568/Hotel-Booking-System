@@ -3,131 +3,147 @@ package com.hotelbooking.refund.service;
 import com.hotelbooking.booking.db.BookingEntity;
 import com.hotelbooking.booking.db.BookingRepository;
 import com.hotelbooking.booking.model.BookingState;
+import com.hotelbooking.config.ApiProblem;
+import com.hotelbooking.payment.db.PaymentRepository;
+import com.hotelbooking.payment.model.PaymentState;
 import com.hotelbooking.refund.db.RefundEntity;
 import com.hotelbooking.refund.db.RefundRepository;
 import com.hotelbooking.refund.model.RefundDto;
 import com.hotelbooking.refund.model.RefundQuote;
 import com.hotelbooking.refund.model.RefundState;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.Objects;
 import java.util.Set;
 
-/**
- * Refunds by the cancellation rules of {@link RefundPolicy}: the amount is calculated from the booking,
- * only a cancelled booking is refunded, and a booking gets at most one refund.
- */
 @Service
-@Slf4j
 public class RefundPolicyService {
-
-    /** Refunds in these states count as "money already returned or on its way". FAILED may be retried. */
-    static final Set<RefundState> ACTIVE_REFUND_STATES = Set.of(RefundState.PENDING, RefundState.COMPLETED);
-
-    private final BookingRepository bookingRepository;
-    private final RefundRepository refundRepository;
+    private static final Set<RefundState> ACTIVE_STATES = Set.of(RefundState.PENDING, RefundState.COMPLETED);
+    private static final BigDecimal ZERO = new BigDecimal("0.00");
+    private final BookingRepository bookings;
+    private final RefundRepository refunds;
+    private final PaymentRepository payments;
     private final Clock clock;
 
     @Autowired
-    public RefundPolicyService(BookingRepository bookingRepository, RefundRepository refundRepository) {
-        this(bookingRepository, refundRepository, Clock.systemDefaultZone());
+    public RefundPolicyService(BookingRepository bookings, RefundRepository refunds, PaymentRepository payments) {
+        this(bookings, refunds, payments, Clock.systemUTC());
     }
 
-    /** For tests: a fixed clock makes "days before arrival" predictable. */
-    RefundPolicyService(BookingRepository bookingRepository, RefundRepository refundRepository, Clock clock) {
-        this.bookingRepository = bookingRepository;
-        this.refundRepository = refundRepository;
+    RefundPolicyService(BookingRepository bookings, RefundRepository refunds, PaymentRepository payments, Clock clock) {
+        this.bookings = bookings;
+        this.refunds = refunds;
+        this.payments = payments;
         this.clock = clock;
     }
 
-    /** Shows how much would be refunded for the booking, without saving anything. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public RefundQuote quote(Long bookingId) {
-        BookingEntity booking = findBooking(bookingId);
-        RefundQuote quote = RefundPolicy.quote(booking, OffsetDateTime.now(clock));
-        if (alreadyRefunded(bookingId)) {
-            return quote.notEligible("По этой брони возврат уже оформлен");
-        }
-        return quote;
+        var booking = bookings.findById(bookingId).orElseThrow(RefundPolicyService::bookingNotFound);
+        return quote(booking, OffsetDateTime.now(clock));
     }
 
-    /** Issues the refund calculated by the rules. The guest gets the money back right away (state COMPLETED). */
+    public RefundQuote quote(BookingEntity booking, OffsetDateTime now) {
+        return quoteLessReserved(booking, now, ZERO);
+    }
+
+    private RefundQuote quoteLessReserved(BookingEntity booking, OffsetDateTime now, BigDecimal ownReservation) {
+        Long id = booking.getBookingId();
+        BigDecimal paid = Objects.requireNonNullElse(payments.totalByState(id, PaymentState.COMPLETED), ZERO);
+        BigDecimal reserved = Objects.requireNonNullElse(refunds.totalByStates(id, ACTIVE_STATES), ZERO);
+        return RefundPolicy.quote(booking, now, paid, reserved.subtract(ownReservation).max(ZERO));
+    }
+
+    /** Records a refund handled by staff outside the system. */
     @Transactional
     @CacheEvict(value = "refunds", allEntries = true)
     public RefundDto requestRefund(Long bookingId, String reason) {
-        lockBookingOrThrow(bookingId);
-        BookingEntity booking = findBooking(bookingId);
-        RefundQuote quote = RefundPolicy.quote(booking, OffsetDateTime.now(clock));
-
-        if (booking.getState() != BookingState.CANCELLED) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Сначала отмените бронь: возврат возможен только по отменённой брони");
-        }
-        if (alreadyRefunded(bookingId)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "По этой брони возврат уже оформлен");
-        }
-        if (!quote.eligible()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Возврат не положен: " + quote.message());
-        }
+        BookingEntity booking = lockBooking(bookingId);
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        RefundQuote quote = requireRefund(booking, now, ZERO);
 
         RefundEntity refund = new RefundEntity();
         refund.setBooking(booking);
         refund.setAmount(quote.refundAmount());
-        refund.setRefundReason(reason == null || reason.isBlank()
-                ? quote.message()
-                : reason.trim() + " (" + quote.refundPercent() + "% по правилам отмены)");
+        refund.setRefundReason(reason == null || reason.isBlank() ? quote.message() : reason.strip());
         refund.setState(RefundState.COMPLETED);
-        refund.setProcessedAt(OffsetDateTime.now(clock));
-        RefundDto created = RefundDto.fromEntity(refundRepository.save(refund));
-        log.info("Refund id={} for booking id={}: {}% = {}", created.refundId(), bookingId,
-                quote.refundPercent(), quote.refundAmount());
-        return created;
+        refund.setProcessedAt(now);
+        return RefundDto.fromEntity(refunds.save(refund));
     }
 
-    /**
-     * Checks a refund entered by hand (POST /api/refunds): the booking must be cancelled, have no refund yet,
-     * and the amount can't be more than the rules allow. Must run inside a transaction (the booking row is locked).
-     */
+    @Transactional(propagation = Propagation.MANDATORY)
     public void validateManualRefund(RefundEntity refund) {
-        Long bookingId = refund.getBooking().getBookingId();
-        lockBookingOrThrow(bookingId);
-        BookingEntity booking = findBooking(bookingId);
-        if (booking.getState() != BookingState.CANCELLED) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Возврат возможен только по отменённой брони");
-        }
-        if (alreadyRefunded(bookingId)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "По этой брони возврат уже оформлен");
-        }
-        RefundQuote quote = RefundPolicy.quote(booking, OffsetDateTime.now(clock));
-        BigDecimal max = quote.refundAmount();
-        if (refund.getAmount().compareTo(max) > 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Сумма возврата больше допустимой: максимум " + max + " (" + quote.refundPercent() + "%). "
-                            + quote.message());
+        BookingEntity booking = lockBooking(refund.getBooking().getBookingId());
+        var quote = requireRefund(booking, OffsetDateTime.now(clock), ZERO);
+        if (refund.getAmount().compareTo(quote.refundAmount()) > 0) {
+            throw new ApiProblem(HttpStatus.BAD_REQUEST, "REFUND_EXCEEDS_AVAILABLE_AMOUNT",
+                    "The refund amount exceeds the available amount of " + quote.refundAmount() + ".");
         }
         refund.setBooking(booking);
     }
 
-    private boolean alreadyRefunded(Long bookingId) {
-        return refundRepository.existsByBooking_BookingIdAndStateIn(bookingId, ACTIVE_REFUND_STATES);
-    }
-
-    private BookingEntity findBooking(Long bookingId) {
-        return bookingRepository.findById(bookingId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found: " + bookingId));
-    }
-
-    private void lockBookingOrThrow(Long bookingId) {
-        if (bookingRepository.lockBooking(bookingId) == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found: " + bookingId);
+    @Transactional
+    @CacheEvict(value = "refunds", allEntries = true)
+    public RefundDto changeState(Long id, RefundState state) {
+        Long bookingId = refunds.findBookingIdByRefundId(id).orElseThrow(RefundPolicyService::refundNotFound);
+        BookingEntity booking = lockBooking(bookingId);
+        RefundEntity refund = refunds.findById(id).orElseThrow(RefundPolicyService::refundNotFound);
+        if (state == RefundState.PENDING || (refund.getState() != RefundState.PENDING && refund.getState() != state)) {
+            throw new ApiProblem(HttpStatus.CONFLICT, "REFUND_INVALID_TRANSITION",
+                    "Only a pending refund can be marked completed or failed.");
         }
+        if (refund.getState() == state) return RefundDto.fromEntity(refund);
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        if (state == RefundState.COMPLETED
+                && refund.getAmount().compareTo(requireRefund(booking, now, refund.getAmount()).refundAmount()) > 0) {
+            throw new ApiProblem(HttpStatus.CONFLICT, "REFUND_EXCEEDS_AVAILABLE_AMOUNT",
+                    "The refund exceeds the currently available amount.");
+        }
+        refund.setState(state);
+        refund.setProcessedAt(now);
+        return RefundDto.fromEntity(refunds.save(refund));
+    }
+
+    private RefundQuote requireRefund(BookingEntity booking, OffsetDateTime now, BigDecimal ownReservation) {
+        if (booking.getState() != BookingState.CANCELLED) {
+            throw refundUnavailable("REFUND_NOT_CANCELLED");
+        }
+        var quote = quoteLessReserved(booking, now, ownReservation);
+        if (!quote.eligible()) throw refundUnavailable(quote.message());
+        return quote;
+    }
+
+    private BookingEntity lockBooking(Long id) {
+        return bookings.lockById(id).orElseThrow(RefundPolicyService::bookingNotFound);
+    }
+
+    private static ApiProblem bookingNotFound() {
+        return new ApiProblem(HttpStatus.NOT_FOUND, "BOOKING_NOT_FOUND", "Booking not found.");
+    }
+
+    private static ApiProblem refundNotFound() {
+        return new ApiProblem(HttpStatus.NOT_FOUND, "REFUND_NOT_FOUND", "Refund not found.");
+    }
+
+    private static ApiProblem refundUnavailable(String code) {
+        String detail = switch (code) {
+            case "BOOKING_RATE_UNCONFIRMED" -> "An administrator must confirm the original nightly rate before recording a refund.";
+            case "REFUND_NOT_CANCELLED" -> "Refunds are available only for cancelled bookings.";
+            case "REFUND_ALREADY_RECORDED" -> "A pending or completed refund already exists for this booking.";
+            case "REFUND_CANCELLATION_TIME_UNKNOWN" -> "The original cancellation time is unknown.";
+            case "REFUND_POLICY_EXPIRED" -> "The cancellation was less than three days before arrival.";
+            case "REFUND_NO_COMPLETED_PAYMENT" -> "This booking has no completed payments to refund.";
+            default -> "There is no amount available to refund for this booking.";
+        };
+        return new ApiProblem(HttpStatus.CONFLICT, code, detail);
     }
 }

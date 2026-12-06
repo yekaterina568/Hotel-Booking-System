@@ -2,6 +2,7 @@ package com.hotelbooking.payment.service;
 
 import com.hotelbooking.booking.db.BookingEntity;
 import com.hotelbooking.booking.db.BookingRepository;
+import com.hotelbooking.booking.model.BookingState;
 import com.hotelbooking.payment.db.PaymentEntity;
 import com.hotelbooking.payment.db.PaymentRepository;
 import com.hotelbooking.payment.model.PaymentCreateRequest;
@@ -17,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -33,6 +35,14 @@ class PaymentServiceTest {
 
     private PaymentService paymentService;
 
+    private BookingEntity openBooking() {
+        BookingEntity booking = new BookingEntity();
+        booking.setBookingId(12L);
+        booking.setState(BookingState.CONFIRMED);
+        booking.setAgreedTotal(new BigDecimal("300.00"));
+        return booking;
+    }
+
     @BeforeEach
     void setUp() {
         paymentService = new PaymentService(paymentRepository, bookingRepository);
@@ -40,12 +50,12 @@ class PaymentServiceTest {
 
     @Test
     void createStartsPaymentAsPending() {
-        BookingEntity booking = new BookingEntity();
-        booking.setBookingId(12L);
-        when(bookingRepository.findById(12L)).thenReturn(Optional.of(booking));
+        BookingEntity booking = openBooking();
+        when(bookingRepository.lockById(12L)).thenReturn(Optional.of(booking));
         when(paymentRepository.save(any(PaymentEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        var result = paymentService.create(new PaymentCreateRequest(12L, new BigDecimal("45.00"), PaymentMethod.CASH));
+        var result = paymentService.create(new PaymentCreateRequest(12L, new BigDecimal("45.00"),
+                PaymentMethod.CASH, UUID.randomUUID()));
 
         assertEquals(PaymentState.PENDING, result.state());
         assertEquals(12L, result.bookingId().longValue());
@@ -58,7 +68,10 @@ class PaymentServiceTest {
         PaymentEntity payment = new PaymentEntity();
         payment.setPaymentId(3L);
         payment.setState(PaymentState.PENDING);
-        when(paymentRepository.lockById(3L)).thenReturn(Optional.of(payment));
+        payment.setAmount(new BigDecimal("45.00"));
+        when(paymentRepository.findBookingIdByPaymentId(3L)).thenReturn(Optional.of(12L));
+        when(bookingRepository.lockById(12L)).thenReturn(Optional.of(openBooking()));
+        when(paymentRepository.findById(3L)).thenReturn(Optional.of(payment));
         when(paymentRepository.save(payment)).thenReturn(payment);
 
         var result = paymentService.changeState(3L, new PaymentStatusRequest(PaymentState.COMPLETED));
@@ -72,7 +85,9 @@ class PaymentServiceTest {
         PaymentEntity payment = new PaymentEntity();
         payment.setPaymentId(3L);
         payment.setState(PaymentState.COMPLETED);
-        when(paymentRepository.lockById(3L)).thenReturn(Optional.of(payment));
+        when(paymentRepository.findBookingIdByPaymentId(3L)).thenReturn(Optional.of(12L));
+        when(bookingRepository.lockById(12L)).thenReturn(Optional.of(openBooking()));
+        when(paymentRepository.findById(3L)).thenReturn(Optional.of(payment));
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
                 () -> paymentService.changeState(3L, new PaymentStatusRequest(PaymentState.FAILED)));
@@ -83,10 +98,11 @@ class PaymentServiceTest {
 
     @Test
     void createUnknownBookingReturnsNotFound() {
-        when(bookingRepository.findById(12L)).thenReturn(Optional.empty());
+        when(bookingRepository.lockById(12L)).thenReturn(Optional.empty());
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
-                () -> paymentService.create(new PaymentCreateRequest(12L, new BigDecimal("45.00"), PaymentMethod.CARD)));
+                () -> paymentService.create(new PaymentCreateRequest(12L, new BigDecimal("45.00"),
+                        PaymentMethod.CARD, UUID.randomUUID())));
 
         assertEquals(404, exception.getStatusCode().value());
         verify(paymentRepository, never()).save(any());

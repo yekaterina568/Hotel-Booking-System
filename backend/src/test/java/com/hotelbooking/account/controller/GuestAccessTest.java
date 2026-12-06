@@ -155,6 +155,9 @@ class GuestAccessTest {
                 new PaymentDto(1L, 3L, null, PaymentMethod.CASH, PaymentState.PENDING, null, null));
         when(payments.changeState(eq(1L), any(PaymentStatusRequest.class))).thenReturn(
                 new PaymentDto(1L, 3L, null, PaymentMethod.CASH, PaymentState.COMPLETED, null, null));
+        String paymentBody = """
+                {"bookingId":3,"amount":25.00,"method":"CASH","idempotencyKey":"11111111-1111-4111-8111-111111111111"}
+                """;
 
         mvc.perform(get("/api/payments").header(HttpHeaders.AUTHORIZATION, RECEPTIONIST))
                 .andExpect(status().isOk());
@@ -164,7 +167,7 @@ class GuestAccessTest {
                 .andExpect(status().isForbidden());
         mvc.perform(post("/api/payments").header(HttpHeaders.AUTHORIZATION, RECEPTIONIST)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"bookingId\":3,\"amount\":25.00,\"method\":\"CASH\"}"))
+                        .content(paymentBody))
                 .andExpect(status().isCreated());
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
                         "/api/payments/1/status").header(HttpHeaders.AUTHORIZATION, RECEPTIONIST)
@@ -172,7 +175,7 @@ class GuestAccessTest {
                 .andExpect(status().isOk());
         mvc.perform(post("/api/payments").header(HttpHeaders.AUTHORIZATION, GUEST)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"bookingId\":3,\"amount\":25.00,\"method\":\"CASH\"}"))
+                        .content(paymentBody))
                 .andExpect(status().isForbidden());
     }
 

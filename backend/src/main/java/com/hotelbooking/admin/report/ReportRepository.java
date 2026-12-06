@@ -30,7 +30,9 @@ class ReportRepository {
         return switch (type) {
             case BOOKINGS -> """
                     SELECT b.booking_id, h.name AS hotel, r.room_number, b.state AS state,
-                           b.expected_arrival, b.expected_departure, b.created_at
+                           b.expected_arrival, b.expected_departure, b.created_at,
+                           CASE WHEN b.agreed_total IS NULL THEN 'LEGACY_UNKNOWN' ELSE 'AGREED' END AS price_status,
+                           b.agreed_total
                     FROM bookings b JOIN rooms r USING (room_id) JOIN hotels h USING (hotel_id)
                     WHERE TRUE %s %s %s
                     """.formatted(hotel, filters.dateCondition("b.created_at"),
@@ -84,7 +86,7 @@ class ReportRepository {
             case ROOMS -> ", count(*) FILTER (WHERE cleaning_state = 'CLEANED')";
             case HOTELS -> ", coalesce(sum(rooms), 0), coalesce(sum(bookings), 0), coalesce(sum(reviews), 0)";
             case REFUNDS -> ", coalesce(sum(amount) FILTER (WHERE state = 'COMPLETED'), 0), count(*) FILTER (WHERE processed_at IS NULL)";
-            case REVIEWS -> ", count(*) FILTER (WHERE status = 'PUBLISHED'), round(avg(rating), 2)";
+            case REVIEWS -> ", count(*) FILTER (WHERE status = 'PUBLISHED'), round(avg(rating) FILTER (WHERE status = 'PUBLISHED'), 2)";
         };
         return jdbc.queryForObject("SELECT count(*)" + aggregates + " FROM (" + source + ") report",
                 parameters, (rs, row) -> values(rs, rs.getMetaData().getColumnCount()));

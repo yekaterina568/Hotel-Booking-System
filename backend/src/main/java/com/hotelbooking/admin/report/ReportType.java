@@ -10,7 +10,8 @@ import java.util.List;
 
 public enum ReportType {
     BOOKINGS("Booking report", "Booking created", BookingState.values(), "created_at DESC, booking_id DESC",
-            "Booking ID", "Hotel", "Room number", "Status", "Expected arrival", "Expected departure", "Created"),
+            "Booking ID", "Hotel", "Room number", "Status", "Expected arrival", "Expected departure", "Created",
+            "Price status", "Agreed total"),
     ROOMS("Room inventory report", null, CleaningState.values(), "hotel, hotel_id, room_number",
             "Room ID", "Hotel", "Room number", "Type", "Cleaning status", "Price per night"),
     HOTELS("Hotel performance report", "Bookings and reviews created", BookingState.values(), "hotel, hotel_id",

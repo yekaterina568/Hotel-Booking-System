@@ -16,6 +16,8 @@ import com.hotelbooking.booking.service.BookingService;
 import com.hotelbooking.guest.db.GuestEntity;
 import com.hotelbooking.hotel.db.HotelEntity;
 import com.hotelbooking.hotel.db.HotelRepository;
+import com.hotelbooking.refund.service.RefundPolicy;
+import com.hotelbooking.refund.service.RefundPolicyService;
 import com.hotelbooking.review.db.ReviewEntity;
 import com.hotelbooking.review.db.ReviewRepository;
 import com.hotelbooking.review.model.ReviewStatus;
@@ -58,6 +60,7 @@ class GuestStayServiceTest {
     private HotelRepository hotels;
     private ReviewRepository reviews;
     private BookingService bookingService;
+    private RefundPolicyService refundPolicy;
     private GuestStayService service;
     private GuestEntity guest;
 
@@ -69,7 +72,8 @@ class GuestStayServiceTest {
         hotels = mock(HotelRepository.class);
         reviews = mock(ReviewRepository.class);
         bookingService = mock(BookingService.class);
-        service = new GuestStayService(accounts, stays, history, hotels, reviews, bookingService);
+        refundPolicy = mock(RefundPolicyService.class);
+        service = new GuestStayService(accounts, stays, history, hotels, reviews, bookingService, refundPolicy);
         service.setClock(Clock.fixed(NOW.toInstant(), NOW.getOffset()));
 
         guest = new GuestEntity();
@@ -104,6 +108,9 @@ class GuestStayServiceTest {
         b.setState(state);
         b.setExpectedArrival(arrival);
         b.setExpectedDeparture(arrival.plusDays(nights));
+        b.setPricedNights(nights);
+        b.setAgreedNightlyRate(new BigDecimal("50.00"));
+        b.setAgreedTotal(b.getAgreedNightlyRate().multiply(BigDecimal.valueOf(nights)));
         if (state == BookingState.CHECKEDOUT) b.setCheckedOutAt(arrival.plusDays(nights));
         if (state == BookingState.CANCELLED) b.setCancelledAt(arrival.minusDays(20));
         return b;
@@ -126,7 +133,10 @@ class GuestStayServiceTest {
     void cancel_beforeArrival() {
         BookingEntity b = booking(5L, BookingState.CONFIRMED, NOW.plusDays(10), 3);
         when(stays.findOwned(5L, GUEST_ID)).thenReturn(Optional.of(b));
+        when(stays.lockOwned(5L, GUEST_ID)).thenReturn(Optional.of(b));
         when(stays.findRefunds(5L, GUEST_ID)).thenReturn(List.of());
+        when(refundPolicy.quote(b, NOW)).thenAnswer(invocation ->
+                RefundPolicy.quote(b, NOW, new BigDecimal("100.00"), BigDecimal.ZERO));
         when(bookingService.cancel(5L)).thenAnswer(inv -> {
             b.setState(BookingState.CANCELLED);
             b.setCancelledAt(NOW);
@@ -136,14 +146,14 @@ class GuestStayServiceTest {
         MyBookingDetails details = service.booking("riley", 5L);
         assertTrue(details.booking().canCancel());
         assertEquals(100, details.cancellation().refundPercent());
-        assertEquals(new BigDecimal("150.00"), details.cancellation().refundAmount());
+        assertEquals(new BigDecimal("100.00"), details.cancellation().refundAmount());
 
         CancellationResult result = service.cancel("riley", 5L);
         verify(bookingService).cancel(5L);
         assertEquals(StayStage.CANCELLED, result.booking().stage());
         assertFalse(result.booking().canCancel());
         assertTrue(result.refund().eligible());
-        assertEquals(new BigDecimal("150.00"), result.refund().refundAmount());
+        assertEquals(new BigDecimal("100.00"), result.refund().refundAmount());
     }
 
     @Test
@@ -151,6 +161,7 @@ class GuestStayServiceTest {
     void cancel_afterArrival() {
         BookingEntity b = booking(5L, BookingState.CONFIRMED, NOW.minusHours(2), 3);
         when(stays.findOwned(5L, GUEST_ID)).thenReturn(Optional.of(b));
+        when(stays.lockOwned(5L, GUEST_ID)).thenReturn(Optional.of(b));
         when(stays.findRefunds(5L, GUEST_ID)).thenReturn(List.of());
 
         assertNull(service.booking("riley", 5L).cancellation());

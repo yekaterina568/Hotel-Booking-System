@@ -31,19 +31,21 @@ public class ReportController {
 
     @GetMapping("/export")
     public ResponseEntity<StreamingResponseBody> export(@RequestParam ReportType type, @ModelAttribute ActivityFilter filters,
-                                                         @RequestParam(required = false) String status) {
+                                                         @RequestParam(required = false) String status,
+                                                         @RequestParam(defaultValue = "en") String lang) {
         var query = reports.prepare(type, filters, status);
         return ResponseEntity.ok().contentType(MediaType.parseMediaType("text/csv;charset=UTF-8"))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\""
                         + type.name().toLowerCase(Locale.ROOT) + "-report.csv\"")
-                .body(output -> reports.writeCsv(query, output));
+                .body(output -> reports.writeCsv(query, lang, output));
     }
 
     @GetMapping("/print")
     public ResponseEntity<StreamingResponseBody> print(@RequestParam ReportType type, @ModelAttribute ActivityFilter filters,
-                                                        @RequestParam(required = false) String status) {
+                                                        @RequestParam(required = false) String status,
+                                                        @RequestParam(defaultValue = "en") String lang) {
         var query = reports.prepare(type, filters, status);
         return ResponseEntity.ok().contentType(MediaType.parseMediaType("text/html;charset=UTF-8"))
-                .body(output -> reports.writePrint(query, output));
+                .body(output -> reports.writePrint(query, lang, output));
     }
 }

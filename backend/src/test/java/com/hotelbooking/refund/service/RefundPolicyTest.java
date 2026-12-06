@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class RefundPolicyTest {
 
     private static final OffsetDateTime ARRIVAL = OffsetDateTime.parse("2027-01-20T14:00:00+05:00");
+    private static final BigDecimal PRICE = new BigDecimal("150.00");
 
     private BookingEntity cancelledBooking(OffsetDateTime cancelledAt) {
         RoomEntity room = new RoomEntity();
@@ -28,6 +29,7 @@ class RefundPolicyTest {
         b.setExpectedDeparture(ARRIVAL.plusDays(3));
         b.setState(BookingState.CANCELLED);
         b.setCancelledAt(cancelledAt);
+        b.setAgreedTotal(PRICE);
         return b;
     }
 
@@ -45,7 +47,8 @@ class RefundPolicyTest {
     @Test
     @DisplayName("80. Cancelled 10 days before: full refund of 3 nights x 50 = 150.00")
     void quote_earlyCancellation_fullRefund() {
-        RefundQuote quote = RefundPolicy.quote(cancelledBooking(ARRIVAL.minusDays(10)), ARRIVAL.minusDays(1));
+        RefundQuote quote = RefundPolicy.quote(cancelledBooking(ARRIVAL.minusDays(10)), ARRIVAL.minusDays(1),
+                PRICE, BigDecimal.ZERO);
 
         assertTrue(quote.eligible());
         assertEquals(new BigDecimal("150.00"), quote.bookingTotal());
@@ -57,7 +60,7 @@ class RefundPolicyTest {
     @Test
     @DisplayName("81. Cancelled 4 days before: half refund = 75.00")
     void quote_lateCancellation_halfRefund() {
-        RefundQuote quote = RefundPolicy.quote(cancelledBooking(ARRIVAL.minusDays(4)), ARRIVAL);
+        RefundQuote quote = RefundPolicy.quote(cancelledBooking(ARRIVAL.minusDays(4)), ARRIVAL, PRICE, BigDecimal.ZERO);
 
         assertTrue(quote.eligible());
         assertEquals(50, quote.refundPercent());
@@ -67,7 +70,7 @@ class RefundPolicyTest {
     @Test
     @DisplayName("82. Cancelled 1 day before: no refund, not eligible")
     void quote_lastMinuteCancellation_noRefund() {
-        RefundQuote quote = RefundPolicy.quote(cancelledBooking(ARRIVAL.minusDays(1)), ARRIVAL);
+        RefundQuote quote = RefundPolicy.quote(cancelledBooking(ARRIVAL.minusDays(1)), ARRIVAL, PRICE, BigDecimal.ZERO);
 
         assertFalse(quote.eligible());
         assertEquals(0, quote.refundPercent());
@@ -80,10 +83,37 @@ class RefundPolicyTest {
         BookingEntity b = cancelledBooking(null);
         b.setState(BookingState.CONFIRMED);
 
-        RefundQuote quote = RefundPolicy.quote(b, ARRIVAL.minusDays(8));
+        RefundQuote quote = RefundPolicy.quote(b, ARRIVAL.minusDays(8), PRICE, BigDecimal.ZERO);
 
         assertFalse(quote.eligible());
         assertEquals(100, quote.refundPercent());
         assertEquals(new BigDecimal("150.00"), quote.refundAmount());
+    }
+
+    @Test
+    void quoteCapsRefundByCompletedPaymentsAndExistingReservations() {
+        BookingEntity booking = cancelledBooking(ARRIVAL.minusDays(4));
+        var unpaid = RefundPolicy.quote(booking, ARRIVAL, BigDecimal.ZERO, BigDecimal.ZERO);
+        assertFalse(unpaid.eligible());
+        assertEquals("REFUND_NO_COMPLETED_PAYMENT", unpaid.message());
+        assertEquals(new BigDecimal("0.00"), unpaid.refundAmount());
+
+        var partial = RefundPolicy.quote(booking, ARRIVAL, new BigDecimal("50.00"), BigDecimal.ZERO);
+        assertTrue(partial.eligible());
+        assertEquals(new BigDecimal("50.00"), partial.refundAmount());
+
+        var reserved = RefundPolicy.quote(booking, ARRIVAL, new BigDecimal("50.00"), new BigDecimal("20.00"));
+        assertFalse(reserved.eligible());
+        assertEquals(new BigDecimal("30.00"), reserved.refundAmount());
+    }
+
+    @Test
+    void aMissingLegacyCancellationTimeIsNeverSubstitutedWithTheCurrentTime() {
+        var quote = RefundPolicy.quote(cancelledBooking(null), ARRIVAL.minusDays(10), PRICE, BigDecimal.ZERO);
+
+        assertFalse(quote.eligible());
+        assertNull(quote.cancelledAt());
+        assertEquals(new BigDecimal("0.00"), quote.refundAmount());
+        assertEquals("REFUND_CANCELLATION_TIME_UNKNOWN", quote.message());
     }
 }

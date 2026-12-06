@@ -32,6 +32,8 @@ class HotelAccounts {
             PasswordEncoder passwordEncoder,
             @Value("${hotel.auth.receptionist.username}") String receptionist,
             @Value("${hotel.auth.receptionist.password}") String receptionistPassword,
+            @Value("${hotel.auth.housekeeping.username}") String housekeeping,
+            @Value("${hotel.auth.housekeeping.password}") String housekeepingPassword,
             @Value("${hotel.auth.guest.username}") String guest,
             @Value("${hotel.auth.guest.password}") String guestPassword) {
         var admin = security.getUser();
@@ -44,6 +46,7 @@ class HotelAccounts {
                 .roles(admin.getRoles().toArray(String[]::new)).build());
 
         addAccount(accounts, passwordEncoder, receptionist, receptionistPassword, "RECEPTIONIST");
+        addAccount(accounts, passwordEncoder, housekeeping, housekeepingPassword, "HOUSEKEEPING");
         addAccount(accounts, passwordEncoder, guest, guestPassword, "GUEST");
         return new HotelUserDetailsService(new InMemoryUserDetailsManager(accounts), guestAccounts,
                 accounts.stream().map(UserDetails::getUsername).toList());

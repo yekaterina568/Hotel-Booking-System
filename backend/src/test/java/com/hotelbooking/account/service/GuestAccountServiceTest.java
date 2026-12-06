@@ -109,19 +109,18 @@ class GuestAccountServiceTest {
     }
 
     @Test
-    @DisplayName("105. A guest known to the front desk registers with the same passport and phone and gets the old profile")
-    void register_linksExistingGuest() {
+    @DisplayName("105. An existing guest profile can only be linked by staff, even with the matching phone")
+    void register_refusesExistingGuestEvenWithMatchingPhone() {
         GuestEntity known = knownGuest();
         when(guests.findByPassportNum("TEST001")).thenReturn(Optional.of(known));
-        when(accounts.existsByGuest_GuestId(3L)).thenReturn(false);
 
-        GuestProfile profile = service.register(request("riley", "sunny2027", "test001", "700-000-0001"));
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> service.register(request("riley", "sunny2027", "test001", "700-000-0001")));
 
         verify(guestService, never()).create(any());
-        ArgumentCaptor<GuestAccountEntity> saved = ArgumentCaptor.forClass(GuestAccountEntity.class);
-        verify(accounts).saveAndFlush(saved.capture());
-        assertSame(known, saved.getValue().getGuest());
-        assertEquals(3L, profile.guestId());
+        verify(accounts, never()).saveAndFlush(any());
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        assertEquals("GUEST_PROFILE_EXISTS", exception.getBody().getProperties().get("code"));
     }
 
     @Test
@@ -140,7 +139,6 @@ class GuestAccountServiceTest {
     @DisplayName("107. A passport that already has a personal account can't get a second login")
     void register_secondAccountForSameGuest() {
         when(guests.findByPassportNum("TEST001")).thenReturn(Optional.of(knownGuest()));
-        when(accounts.existsByGuest_GuestId(3L)).thenReturn(true);
 
         ResponseStatusException e = assertThrows(ResponseStatusException.class,
                 () -> service.register(request("riley2", "sunny2027", "TEST001", "7000000001")));

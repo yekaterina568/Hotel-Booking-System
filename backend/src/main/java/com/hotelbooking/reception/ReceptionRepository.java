@@ -2,13 +2,13 @@ package com.hotelbooking.reception;
 
 import com.hotelbooking.booking.model.BookingDto;
 import com.hotelbooking.booking.model.BookingState;
+import com.hotelbooking.booking.model.PricingStatus;
 import com.hotelbooking.room.model.CleaningState;
 import com.hotelbooking.room.model.RoomType;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
@@ -26,7 +26,7 @@ class ReceptionRepository {
             """;
     private static final String RESERVATION_FIELDS = """
             SELECT b.booking_id, b.guest_id, concat_ws(' ', g.first_name, g.last_name) AS guest,
-                   r.room_id, r.room_number, r.room_type, r.price_per_night, h.hotel_id, h.name AS hotel,
+                   r.room_id, r.room_number, r.room_type, b.priced_nights, b.agreed_total, h.hotel_id, h.name AS hotel,
                    b.state, b.expected_arrival, b.expected_departure, b.checked_out_at, b.cancelled_at
             """;
     private static final String ACTIVE_BOOKINGS = "b.state IN ('CONFIRMED', 'CHECKEDIN')";
@@ -108,7 +108,7 @@ class ReceptionRepository {
                 .addValue("state", state == null ? null : state.name()), page);
         String conditions = roomWhere(filter)
                 + (state == null ? "" : " AND b.state = CAST(:state AS booking_state_enum)")
-                + (search.isEmpty() ? "" : """
+                + (search.isEmpty() ? "" : " " + """
                    AND strpos(lower(concat_ws(' ', b.booking_id, g.first_name, g.last_name, r.room_number, h.name)),
                               lower(:search)) > 0
                    """);
@@ -155,12 +155,13 @@ class ReceptionRepository {
     private static Reservation reservation(ResultSet rs) throws SQLException {
         var arrival = rs.getObject("expected_arrival", OffsetDateTime.class);
         var departure = rs.getObject("expected_departure", OffsetDateTime.class);
-        long nights = BookingDto.countNights(arrival, departure);
+        Integer pricedNights = rs.getObject("priced_nights", Integer.class);
+        long nights = pricedNights == null ? BookingDto.countNights(arrival, departure) : pricedNights;
+        var total = rs.getBigDecimal("agreed_total");
         return new Reservation(rs.getLong("booking_id"), rs.getLong("guest_id"), rs.getString("guest"),
                 rs.getLong("room_id"), rs.getInt("room_number"), RoomType.valueOf(rs.getString("room_type")),
                 rs.getLong("hotel_id"), rs.getString("hotel"), BookingState.valueOf(rs.getString("state")),
                 arrival, departure, rs.getObject("checked_out_at", OffsetDateTime.class),
-                rs.getObject("cancelled_at", OffsetDateTime.class), nights,
-                rs.getBigDecimal("price_per_night").multiply(BigDecimal.valueOf(nights)));
+                rs.getObject("cancelled_at", OffsetDateTime.class), nights, total, PricingStatus.fromTotal(total));
     }
 }

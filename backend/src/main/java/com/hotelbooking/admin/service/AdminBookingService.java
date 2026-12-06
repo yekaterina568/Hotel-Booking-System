@@ -2,12 +2,14 @@ package com.hotelbooking.admin.service;
 
 import com.hotelbooking.admin.db.AdminBookingRepository;
 import com.hotelbooking.booking.model.BookingState;
+import com.hotelbooking.booking.model.PricingStatus;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -15,7 +17,8 @@ import java.util.List;
 public class AdminBookingService {
     public record BookingRow(long bookingId, long guestId, long roomId, int roomNumber, long hotelId, String hotel,
                              BookingState state, OffsetDateTime createdAt, OffsetDateTime expectedArrival,
-                             OffsetDateTime expectedDeparture, OffsetDateTime checkedOutAt) {}
+                             OffsetDateTime expectedDeparture, OffsetDateTime checkedOutAt, BigDecimal totalPrice,
+                             PricingStatus priceStatus) {}
     public record BookingPage(List<BookingRow> rows, long total, int page, int pageSize) {}
     public record StatusChange(BookingState previousState, BookingState newState, OffsetDateTime changedAt) {}
     public record BookingDetail(BookingRow booking, OffsetDateTime archivedAt, List<StatusChange> history) {}
