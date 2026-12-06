@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Housekeeping · Hotel Booking System</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="role-pages.css">
+  <script defer src="i18n-dictionary.js"></script>
+  <script defer src="i18n.js"></script>
+  <script defer src="auth.js"></script>
+  <script defer src="housekeeping.js"></script>
+</head>
+<body class="role-page">
+  <header class="role-header">
+    <a href="housekeeping.html" class="role-brand">Housekeeping</a>
+    <button type="button" class="btn btn-secondary" id="housekeeping-logout" hidden>Sign out</button>
+  </header>
+  <main class="role-main">
+    <p id="housekeeping-access" role="status">Loading rooms…</p>
+    <div id="housekeeping-app" hidden>
+      <section class="role-intro">
+        <h1>Room cleaning</h1>
+        <p>Find rooms and update their cleaning state.</p>
+      </section>
+      <section class="role-card" aria-labelledby="housekeeping-rooms-heading">
+        <h2 id="housekeeping-rooms-heading">Rooms</h2>
+        <form id="housekeeping-filters" class="role-fields">
+          <label>Hotel<select name="hotelId"><option value="">All hotels</option></select></label>
+          <label>Cleaning state<select name="state">
+            <option value="">All cleaning states</option><option value="DIRTY">Dirty</option>
+            <option value="CLEANING">Cleaning</option><option value="CLEANED">Cleaned</option>
+          </select></label>
+          <button type="submit" class="btn btn-primary">Apply filters</button>
+        </form>
+        <p id="housekeeping-message" class="role-status" role="status"></p>
+        <div id="housekeeping-rooms" class="role-list"></div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

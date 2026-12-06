@@ -1,0 +1,41 @@
+.role-page { min-height: 100vh; background: var(--head); }
+.role-header { background: var(--navy-900); color: white; min-height: 78px; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px max(20px, calc((100vw - 1100px) / 2)); padding-right: max(116px, calc((100vw - 1100px) / 2)); }
+.role-brand { color: white; text-decoration: none; font-size: clamp(1rem, 2.4vw, 1.3rem); font-weight: 700; }
+.role-main { width: min(1100px, 100%); margin: 0 auto; padding: clamp(14px, 4vw, 32px); }
+.role-intro { padding: 8px 0 20px; }
+.role-intro h1 { font-size: clamp(1.8rem, 4vw, 2.5rem); margin-bottom: 8px; }
+.role-nav { display: flex; gap: 14px; flex-wrap: wrap; padding-top: 12px; }
+.role-nav a, .role-main > p a { color: var(--accent); font-weight: 600; }
+.role-card, .role-dialog { background: white; border: 1px solid var(--line); border-radius: 14px; padding: clamp(14px, 3vw, 22px); margin-bottom: 18px; }
+.role-card h2, .role-dialog h2 { margin-bottom: 9px; }
+.role-card h3, .role-dialog h3 { margin: 12px 0 7px; }
+.role-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); align-items: end; gap: 12px; margin: 12px 0; }
+.role-fields label, .role-filter, .role-dialog label { display: flex; min-width: 0; flex-direction: column; gap: 5px; font-weight: 600; }
+.role-filter { max-width: 250px; }
+.role-fields input, .role-fields select, .role-filter select, .role-dialog select, .role-dialog textarea, .role-item select { width: 100%; }
+.role-status { margin: 9px 0; }
+.role-status:empty { display: none; }
+.role-status[data-tone="error"] { color: var(--danger); }
+.role-status[data-tone="success"] { color: #166534; }
+.role-muted { color: var(--ink-3); }
+.role-list { display: grid; gap: 10px; }
+.role-item { min-width: 0; display: flex; gap: 10px 18px; align-items: center; justify-content: space-between; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.role-item > div { min-width: 0; overflow-wrap: anywhere; }
+.role-item p { margin: 5px 0 0; }
+.role-item select { width: auto; min-width: 120px; }
+.role-item form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.role-dialog { width: min(630px, calc(100vw - 20px)); max-height: calc(100vh - 20px); margin: auto; overflow: auto; color: var(--ink); }
+.role-dialog::backdrop { background: #101b36aa; }
+.role-dialog header { display: flex; align-items: start; justify-content: space-between; gap: 10px; }
+.role-values { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 7px 14px; margin: 12px 0; overflow-wrap: anywhere; }
+.role-values dt { font-weight: 700; }
+.role-values dd { margin: 0; }
+.role-dialog ul { padding-left: 25px; }
+.role-dialog form { display: grid; gap: 9px; margin-top: 10px; }
+.role-dialog form .btn { justify-self: start; }
+body:has(.language-switch) .auth-tabs { grid-template-columns: repeat(3, 1fr); }
+body:has(.language-switch) .auth-tab { height: auto; min-height: 44px; padding: 4px; }
+
+.role-dialog .reception-details { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 7px 14px; margin: 12px 0; }
+.role-dialog .reception-details dt { font-weight: 700; }
+.role-dialog .reception-details dd { margin: 0; }

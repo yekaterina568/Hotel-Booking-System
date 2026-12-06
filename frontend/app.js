@@ -1,86 +1,40 @@
 // API_BASE_URL is declared in auth.js (loaded first); declaring it again here broke the whole script
 
-// Стартовые отзывы об отеле в стиле 2GIS (разные оценки для демонстрации фильтра)
-const DEFAULT_REVIEWS = [
-  {
-    id: 1,
-    author: 'Aruzhan Tanatar',
-    rating: 5,
-    date: 'Nov 24, 2026',
-    comment: 'Отличный отель в центре Алматы! Быстрое заселение на ресепшене, номера идеально чистые, вид на горы потрясающий.'
-  },
-  {
-    id: 2,
-    author: 'Dias Kassymov',
-    rating: 5,
-    date: 'Nov 21, 2026',
-    comment: 'Очень вежливый персонал. Выдали RFID-ключ за пару минут, завтраки вкусные, всё на высшем уровне.'
-  },
-  {
-    id: 3,
-    author: 'Elena Kim',
-    rating: 4,
-    date: 'Nov 18, 2026',
-    comment: 'Уютные комнаты и удобное расположение рядом с проспектом Достык. В следующий раз снова выберу Grand Almaty.'
-  },
-  {
-    id: 4,
-    author: 'Arman Suleimenov',
-    rating: 5,
-    date: 'Nov 15, 2026',
-    comment: 'Останавливался в командировке. Стабильный Wi-Fi, тишина в номерах и оперативное решение любых вопросов.'
-  },
-  {
-    id: 5,
-    author: 'Timur Nurlanov',
-    rating: 3,
-    date: 'Nov 10, 2026',
-    comment: 'Сам номер хороший, но в час пик пришлось подождать свободное место на парковке перед отелем.'
-  }
-];
-
-let hotelReviews = JSON.parse(localStorage.getItem('grand_almaty_2gis_reviews')) || DEFAULT_REVIEWS;
-let selectedRating = 5;
-let reviewStarFilter = 'all';
-let reviewSearchQuery = '';
-let reviewSortMode = 'newest';
-
 // Состояния данных таблиц для живой фильтрации в интерфейсе
 let cachedQueueData = [];
 let cachedRefundsData = [];
 
 // Общие помощники для форм бронирования
 let availableRooms = [];
-const moneyFormat = new Intl.NumberFormat('en', { style: 'currency', currency: 'USD' });
+const moneyFormat = { format: value => hotelI18n.money(value) };
+let hotelZone = 'Asia/Almaty';
 
 function toIsoWithZone(localValue) {
-  const date = new Date(localValue);
-  const offsetMin = -date.getTimezoneOffset();
-  const sign = offsetMin >= 0 ? '+' : '-';
-  const pad = n => String(Math.floor(Math.abs(n))).padStart(2, '0');
   const seconds = localValue.length === 16 ? `${localValue}:00` : localValue;
-  return `${seconds}${sign}${pad(offsetMin / 60)}:${pad(offsetMin % 60)}`;
+  const formatter = new Intl.DateTimeFormat('en', { timeZone: hotelZone, timeZoneName: 'longOffset' });
+  const offsetAt = value => formatter.formatToParts(new Date(value))
+    .find(part => part.type === 'timeZoneName').value.replace('GMT', '') || '+00:00';
+  const first = offsetAt(`${seconds}Z`);
+  return `${seconds}${offsetAt(seconds + first)}`;
 }
 
 function countNights(arrival, departure) {
-  const a = new Date(arrival);
-  const d = new Date(departure);
-  const days = Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())
-    - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000);
-  return Math.max(days, 1);
+  const firstDay = Date.parse(arrival.slice(0, 10) + 'T00:00:00Z');
+  const lastDay = Date.parse(departure.slice(0, 10) + 'T00:00:00Z');
+  return Math.max((lastDay - firstDay) / 86400000, 1);
 }
 
 async function readError(response, fallback) {
   try {
     const body = await response.json();
-    return body.detail || body.message || fallback;
+    return hotelI18n.error(body, response.status, fallback);
   } catch {
     return fallback;
   }
 }
 
 function formatDateTime(value) {
-  return value ? new Date(value).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+  return hotelI18n.date(value, { dateStyle: 'medium', timeStyle: 'short', timeZone: hotelZone });
 }
 
 // 0. Переключение страниц в боковом меню
@@ -100,7 +54,7 @@ function switchTab(tabName) {
     booking: 'New Reservation & Room Assignment',
     checkout: 'Departures & Check-out',
     refunds: 'Billing & Refund Management',
-    reviews: '2GIS Hotel Feedback & Guest Rating'
+    reviews: 'Hotel reviews and rating'
   };
 
   document.querySelectorAll('.nav-item[data-tab]').forEach(item => {
@@ -119,6 +73,7 @@ function switchTab(tabName) {
 
   document.getElementById('pageTitle').textContent = titles[tabName] || titles.checkin;
   if (tabName === 'checkout') loadCheckouts();
+  if (tabName === 'reviews') window.dispatchEvent(new Event('hotel-reviews-open'));
 }
 
 document.querySelectorAll('.nav-item[data-tab]').forEach(link => {
@@ -378,20 +333,24 @@ function renderPriorityQueueTable(filterText = '') {
   }
 
   filtered.forEach(b => {
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td>#${b.booking_id}</td>
-      <td>${b.full_name}</td>
-      <td><strong>No. ${b.room_number}</strong></td>
-      <td>${b.expected_arrival}</td>
-      <td><span class="badge badge-cleaned">${b.cleaning_status}</span></td>
-      <td class="text-right">
-        <button class="btn-assign" onclick="autoAssign(${b.booking_id}, ${b.room_number})">
-          Auto Check-in
-        </button>
-      </td>
-    `;
-    tbody.appendChild(tr);
+    const row = tbody.insertRow();
+    row.insertCell().textContent = `#${b.booking_id}`;
+    const guest = row.insertCell();
+    guest.translate = false;
+    guest.textContent = b.full_name;
+    row.insertCell().textContent = b.room_number;
+    row.insertCell().textContent = formatDateTime(b.expected_arrival);
+    row.insertCell().textContent = hotelI18n.status(b.cleaning_status);
+    const action = row.insertCell();
+    action.className = 'text-right';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn-assign';
+    button.textContent = 'Auto Check-in';
+    button.addEventListener('click', () => autoAssign(b.booking_id, b.room_number));
+    button.disabled = b.cleaning_status !== 'CLEANED';
+    if (button.disabled) button.title = 'The room must be cleaned before check-in.';
+    action.append(button);
   });
 }
 
@@ -427,7 +386,7 @@ async function loadPriorityQueue() {
         .map(booking => {
           const room = rooms.find(item => item.roomId === booking.roomId);
           const guest = guests.find(item => item.guestId === booking.guestId);
-          if (!room || !guest || room.cleaningState !== 'CLEANED') return null;
+          if (!room || !guest) return null;
 
           return {
             booking_id: booking.bookingId,
@@ -451,20 +410,24 @@ async function loadPriorityQueue() {
 
 // 4. Автоматическое заселение
 async function autoAssign(bookingId, roomNumber) {
+  const fallback = 'Could not complete check-in.';
   try {
     const response = await hotelAuth.fetch(`${API_BASE_URL}/bookings/${bookingId}/check-in`, {
       method: 'POST'
     });
 
     if (response.ok) {
-      alert(`✓ Database updated: Booking #${bookingId} checked into Room No. ${roomNumber}. RFID Keycard encoded!`);
+      alert(hotelI18n.t('Booking #{booking} checked into room {room}.', { booking: bookingId, room: roomNumber }));
       loadPriorityQueue();
       return;
     }
+    alert(await readError(response, fallback));
+    if (response.status === 409) loadPriorityQueue();
+    return;
   } catch (err) {
     console.warn('Check-in error:', err);
   }
-  alert('❌ Could not complete check-in. Verify backend endpoint.');
+  alert(hotelI18n.t(fallback));
 }
 
 // 5. Проверка паспорта по таблице guests в БД
@@ -530,20 +493,29 @@ function renderRefundsTable(filterText = '') {
     const reason = r.refundReason ?? r.refund_reason;
     const st = r.state ?? r.status ?? 'COMPLETED';
 
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td>#${id}</td>
-      <td>#${bId}</td>
-      <td>$${amt}</td>
-      <td>${reason}</td>
-      <td><span class="badge badge-cleaned">${st}</span></td>
-      <td class="text-right">
-        <button class="btn btn-danger" style="padding: 4px 10px; font-size: 12px;" onclick="cancelRefund(${id})">
-          Cancel
-        </button>
-      </td>
-    `;
-    tbody.appendChild(tr);
+    const row = tbody.insertRow();
+    row.insertCell().textContent = `#${id}`;
+    row.insertCell().textContent = `#${bId}`;
+    row.insertCell().textContent = hotelI18n.money(amt);
+    const reasonCell = row.insertCell();
+    reasonCell.translate = false;
+    reasonCell.textContent = reason;
+    row.insertCell().textContent = hotelI18n.status(st);
+    const action = row.insertCell();
+    action.className = 'text-right';
+    if (st === 'PENDING') {
+      for (const [state, label, style] of [
+        ['COMPLETED', 'Complete', 'btn-primary'],
+        ['FAILED', 'Mark failed', 'btn-danger']
+      ]) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = `btn ${style}`;
+        button.textContent = label;
+        button.addEventListener('click', () => updateRefund(id, state));
+        action.append(button);
+      }
+    }
   });
 }
 
@@ -596,9 +568,11 @@ async function loadRefundQuote() {
     const quote = await response.json();
     amountInput.value = Number(quote.refundAmount).toFixed(2);
     const total = quote.bookingTotal == null ? '—' : moneyFormat.format(quote.bookingTotal);
-    refundMsg.textContent = `${quote.eligible ? '✓' : 'ℹ'} Booking #${bookingId} (${quote.bookingState}): ` +
-      `total ${total}, ${quote.daysBeforeArrival} day(s) before arrival → ${quote.refundPercent}% = ` +
-      `${moneyFormat.format(quote.refundAmount)}. ${quote.message}`;
+    const terms = hotelI18n.t('Booking #{id} ({status}): total {total}, policy limit {percent}%, available refund {amount}.', {
+      id: bookingId, status: hotelI18n.status(quote.bookingState), total,
+      percent: quote.refundPercent, amount: moneyFormat.format(quote.refundAmount)
+    });
+    refundMsg.textContent = `${terms} ${hotelI18n.reason(quote.message)}`;
     refundMsg.className = `feedback-banner ${quote.eligible ? 'success' : 'error'}`;
     return quote;
   } catch (err) {
@@ -623,7 +597,9 @@ if (refundForm) {
     const quote = await loadRefundQuote();
     if (!quote) return;
     if (!quote.eligible) return;
-    if (!confirm(`Refund ${moneyFormat.format(quote.refundAmount)} (${quote.refundPercent}%) for Booking #${bookingId}?`)) {
+    if (!confirm(hotelI18n.t('Record refund of {amount} for booking #{id}?', {
+      amount: moneyFormat.format(quote.refundAmount), id: bookingId
+    }))) {
       return;
     }
 
@@ -638,7 +614,9 @@ if (refundForm) {
 
       if (response.ok) {
         const refund = await response.json();
-        refundMsg.textContent = `✓ Refund #${refund.refundId}: ${moneyFormat.format(refund.amount)} returned for Booking #${bookingId}.`;
+        refundMsg.textContent = hotelI18n.t('Refund #{id} recorded for booking #{booking}: {amount}.', {
+          id: refund.refundId, booking: bookingId, amount: moneyFormat.format(refund.amount)
+        });
         refundMsg.className = 'feedback-banner success';
         refundForm.reset();
         loadRefunds();
@@ -675,6 +653,13 @@ function describeBooking(b) {
     `${formatDateTime(b.expectedArrival)} → ${formatDateTime(b.expectedDeparture)}, ${b.nights} night(s)${total}`;
 }
 
+function showBookingFinance(id) {
+  const link = document.getElementById('managePayments');
+  link.href = `payments.html?bookingId=${id}`;
+  link.hidden = false;
+  return hotelFinance.load(`/bookings/${id}/finance`, document.getElementById('manageFinance'));
+}
+
 async function lookUpBooking() {
   const id = manageBookingId();
   if (!id) return;
@@ -685,6 +670,7 @@ async function lookUpBooking() {
       return;
     }
     manageMessage(`ℹ ${describeBooking(await response.json())}`, true);
+    showBookingFinance(id);
   } catch {
     manageMessage('❌ Server connection error.', false);
   }
@@ -709,6 +695,7 @@ async function extendBooking() {
       return;
     }
     manageMessage(`✓ Extended. ${describeBooking(await response.json())}`, true);
+    showBookingFinance(id);
     loadPriorityQueue();
   } catch {
     manageMessage('❌ Server connection error.', false);
@@ -718,7 +705,7 @@ async function extendBooking() {
 async function cancelBooking() {
   const id = manageBookingId();
   if (!id) return;
-  if (!confirm(`Cancel Booking #${id}? The refund depends on how early it is cancelled.`)) return;
+  if (!confirm(hotelI18n.t('Cancel booking #{id}? The refund depends on how early it is cancelled.', { id }))) return;
   try {
     const response = await hotelAuth.fetch(`${API_BASE_URL}/bookings/${id}/cancel`, { method: 'POST' });
     if (!response.ok) {
@@ -726,6 +713,7 @@ async function cancelBooking() {
       return;
     }
     manageMessage(`✓ Cancelled. ${describeBooking(await response.json())}. Issue the refund in Billing & Refunds.`, true);
+    showBookingFinance(id);
     document.getElementById('refundBookingId').value = id;
     loadPriorityQueue();
   } catch {
@@ -800,14 +788,12 @@ async function loadCheckouts() {
 }
 
 async function checkOutBooking(bookingId, roomLabel) {
-  if (!confirm(`Check out booking #${bookingId} from room ${roomLabel}?`)) return;
+  if (!confirm(hotelI18n.t('Check out booking #{id} from room {room}?', { id: bookingId, room: roomLabel }))) return;
   const message = document.getElementById('checkoutMsg');
   try {
     const response = await hotelAuth.fetch(`${API_BASE_URL}/bookings/${bookingId}/check-out`, { method: 'POST' });
     if (!response.ok) throw new Error(await readError(response, 'Check-out failed.'));
-    const booking = await response.json();
-    const total = booking.totalPrice == null ? '' : ` Amount due: ${moneyFormat.format(booking.totalPrice)}.`;
-    message.textContent = `Booking #${bookingId} checked out. Room ${roomLabel} marked Dirty and keycards deactivated.${total}`;
+    message.textContent = `Booking #${bookingId} checked out. Room ${roomLabel} marked Dirty and keycards deactivated.`;
     message.className = 'feedback-banner success';
     loadCheckouts();
     loadPriorityQueue();
@@ -820,189 +806,37 @@ async function checkOutBooking(bookingId, roomLabel) {
 const refreshCheckoutsBtn = document.getElementById('refreshCheckoutsBtn');
 if (refreshCheckoutsBtn) refreshCheckoutsBtn.addEventListener('click', loadCheckouts);
 
-// 8. Отмена / удаление возврата (DELETE /api/refunds/{id})
-async function cancelRefund(refundId) {
-  if (!confirm(`Cancel and remove Refund #${refundId} from database?`)) {
+async function updateRefund(refundId, state) {
+  const completed = state === 'COMPLETED';
+  const prompt = completed ? 'Mark refund #{id} as completed?' : 'Mark refund #{id} as failed?';
+  if (!confirm(hotelI18n.t(prompt, { id: refundId }))) {
     return;
   }
 
   const refundMsg = document.getElementById('refundMsg');
   try {
-    const response = await hotelAuth.fetch(`${API_BASE_URL}/refunds/${refundId}`, {
-      method: 'DELETE'
-    });
-
-    if (response.ok) {
-      refundMsg.textContent = `✓ Refund #${refundId} cancelled and removed from Database!`;
-      refundMsg.className = 'feedback-banner success';
-      loadRefunds();
-      return;
-    }
-  } catch (err) {
-    console.warn('Delete error:', err);
+    await hotelAuth.request(`/refunds/${refundId}/status`, { method: 'PATCH', body: { state } });
+    const message = completed ? 'Refund #{id} marked completed.' : 'Refund #{id} marked failed.';
+    refundMsg.textContent = hotelI18n.t(message, { id: refundId });
+    refundMsg.className = 'feedback-banner success';
+    loadRefunds();
+  } catch (error) {
+    refundMsg.textContent = error.message || hotelI18n.t('Could not update the refund.');
+    refundMsg.className = 'msg error';
   }
-
-  refundMsg.textContent = `❌ Failed to cancel Refund #${refundId}.`;
-  refundMsg.className = 'msg error';
 }
 
-// 9. 2GIS Отзывы, рейтинг и ФИЛЬТРАЦИЯ фидбэка
-function renderReviews() {
-  const listEl = document.getElementById('reviewsList');
-  const avgEl = document.getElementById('gisAvgScore');
-  const countEl = document.getElementById('gisTotalCount');
-  const barsEl = document.getElementById('gisBarsContainer');
-
-  if (!listEl) return;
-
-  const total = hotelReviews.length;
-  const sum = hotelReviews.reduce((acc, r) => acc + r.rating, 0);
-  const avg = total > 0 ? (sum / total).toFixed(1) : '5.0';
-
-  avgEl.textContent = avg;
-  countEl.textContent = `${total} reviews on 2GIS`;
-
-  barsEl.innerHTML = '';
-  for (let star = 5; star >= 1; star--) {
-    const count = hotelReviews.filter(r => r.rating === star).length;
-    const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-    barsEl.innerHTML += `
-      <div class="gis-bar-row">
-        <span>${star}★</span>
-        <div class="gis-bar-track">
-          <div class="gis-bar-fill" style="width: ${pct}%"></div>
-        </div>
-        <span>${count}</span>
-      </div>
-    `;
+async function initializeFrontDesk() {
+  try {
+    const metadata = await hotelAuth.request('/reception/metadata');
+    hotelZone = metadata.zone;
+  } catch {
+    // The installation's default zone is available while metadata is unavailable.
   }
-
-  let filteredReviews = hotelReviews.filter(rev => {
-    const matchesStar =
-      reviewStarFilter === 'all' ||
-      (reviewStarFilter === '5' && rev.rating === 5) ||
-      (reviewStarFilter === '4' && rev.rating === 4) ||
-      (reviewStarFilter === 'low' && rev.rating <= 3);
-
-    const q = reviewSearchQuery.trim().toLowerCase();
-    const matchesText =
-      !q ||
-      rev.author.toLowerCase().includes(q) ||
-      rev.comment.toLowerCase().includes(q);
-
-    return matchesStar && matchesText;
-  });
-
-  if (reviewSortMode === 'highest') {
-    filteredReviews = [...filteredReviews].sort((a, b) => b.rating - a.rating);
-  } else if (reviewSortMode === 'lowest') {
-    filteredReviews = [...filteredReviews].sort((a, b) => a.rating - b.rating);
-  }
-
-  listEl.innerHTML = '';
-  if (filteredReviews.length === 0) {
-    listEl.innerHTML = '<div class="review-item" style="text-align:center; color:#6b7280;">No reviews match the selected filter.</div>';
-    return;
-  }
-
-  filteredReviews.forEach(rev => {
-    const initials = rev.author.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
-    const starsStr = '★'.repeat(rev.rating) + '☆'.repeat(5 - rev.rating);
-
-    const item = document.createElement('div');
-    item.className = 'review-item';
-    item.innerHTML = `
-      <div class="review-top">
-        <div class="review-author">
-          <div class="review-avatar">${initials}</div>
-          <div>
-            <div class="review-name">${rev.author}</div>
-            <div class="review-date">${rev.date} • Verified Stay via 2GIS</div>
-          </div>
-        </div>
-        <div class="review-stars">${starsStr} (${rev.rating}.0)</div>
-      </div>
-      <div class="review-text">${rev.comment}</div>
-    `;
-    listEl.appendChild(item);
-  });
-}
-
-document.querySelectorAll('#reviewRatingFilters .filter-pill').forEach(pill => {
-  pill.addEventListener('click', () => {
-    reviewStarFilter = pill.dataset.star;
-    document.querySelectorAll('#reviewRatingFilters .filter-pill').forEach(p => {
-      p.classList.toggle('active', p === pill);
-    });
-    renderReviews();
-  });
-});
-
-const reviewSearchInput = document.getElementById('reviewSearchInput');
-if (reviewSearchInput) {
-  reviewSearchInput.addEventListener('input', (e) => {
-    reviewSearchQuery = e.target.value;
-    renderReviews();
-  });
-}
-
-const reviewSortSelect = document.getElementById('reviewSortSelect');
-if (reviewSortSelect) {
-  reviewSortSelect.addEventListener('change', (e) => {
-    reviewSortMode = e.target.value;
-    renderReviews();
-  });
-}
-
-document.querySelectorAll('.star-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    selectedRating = Number(btn.dataset.rating);
-    document.querySelectorAll('.star-btn').forEach(b => {
-      b.classList.toggle('selected', Number(b.dataset.rating) === selectedRating);
-    });
-  });
-});
-
-const reviewForm = document.getElementById('reviewForm');
-if (reviewForm) {
-  reviewForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const author = document.getElementById('reviewAuthor').value.trim();
-    const comment = document.getElementById('reviewComment').value.trim();
-    const reviewMsg = document.getElementById('reviewMsg');
-
-    const today = new Date().toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric'
-    });
-
-    hotelReviews.unshift({
-      id: Date.now(),
-      author,
-      rating: selectedRating,
-      date: today,
-      comment
-    });
-
-    localStorage.setItem('grand_almaty_2gis_reviews', JSON.stringify(hotelReviews));
-    reviewMsg.textContent = '✓ Thank you! Your 2GIS review has been published and hotel rating updated.';
-    reviewMsg.className = 'msg success';
-    reviewForm.reset();
-    renderReviews();
-  });
-}
-
-// Инициализация при открытии страницы
-loadBookingOptions();
-loadPriorityQueue();
-loadRefunds();
-renderReviews();
-
-// После входа оператора сразу подгружаем данные
-window.addEventListener('hotel-authenticated', () => {
   loadBookingOptions();
   loadPriorityQueue();
   loadRefunds();
-  renderReviews();
-});
+}
+
+window.addEventListener('hotel-authenticated', initializeFrontDesk);
+if (!document.getElementById('appLayout').hidden) initializeFrontDesk();

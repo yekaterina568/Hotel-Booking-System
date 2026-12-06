@@ -6,7 +6,10 @@
   <title>Receptionist Panel · Hotel Management</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="reception.css">
+  <script defer src="i18n-dictionary.js"></script>
+  <script defer src="i18n.js"></script>
   <script defer src="auth.js"></script>
+  <script defer src="finance.js"></script>
   <script defer src="reception.js"></script>
 </head>
 <body class="reception-page">
@@ -34,6 +37,7 @@
         <a href="#departures">Departures</a>
         <a href="#rooms">Rooms</a>
         <a href="#guests">Guests</a>
+        <a href="payments.html">Payments</a>
       </nav>
       <div class="reception-account">
         <a href="admin.html" id="reception-admin-link" hidden>Administration ↗</a>
@@ -109,6 +113,20 @@
       <div class="reception-actions">
         <button class="reception-button" type="button" data-close>Close</button>
         <button class="reception-button primary" type="submit">Register guest</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="reception-guest-account" class="reception-dialog" aria-labelledby="reception-guest-account-heading">
+    <header><h2 id="reception-guest-account-heading">Personal Account Login</h2><button class="reception-close" aria-label="Close" type="button" data-close>&times;</button></header>
+    <form id="reception-guest-account-form" class="reception-form">
+      <p class="reception-muted">Create a login for an existing guest profile.</p>
+      <label>Guest Passport <input name="passportNum" maxlength="20" autocomplete="off" required></label>
+      <label>Username <input name="username" minlength="3" maxlength="50" autocomplete="off" required></label>
+      <label>Password <input name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>
+      <p id="reception-guest-account-message" role="status"></p>
+      <div class="reception-actions">
+        <button type="button" class="reception-button" data-close>Close</button>
+        <button type="submit" class="reception-button primary">Create Login</button>
       </div>
     </form>
   </dialog>

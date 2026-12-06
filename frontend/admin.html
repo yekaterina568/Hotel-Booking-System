@@ -6,12 +6,15 @@
   <title>Hotel PMS — Administration</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="admin.css">
+  <script src="i18n-dictionary.js" defer></script>
+  <script src="i18n.js" defer></script>
   <script src="auth.js" defer></script>
+  <script src="finance.js" defer></script>
   <script src="admin-insights.js" defer></script>
   <script src="admin-management.js" defer></script>
   <script src="admin.js" defer></script>
-  <script id="chartLibrary" src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"
-    integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ" crossorigin="anonymous" async></script>
+  <script id="chartLibrary" src="vendor/chart.umd-4.5.1.min.js"
+    integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ" defer></script>
 </head>
 <body class="admin-page">
   <div class="app-layout">
@@ -32,6 +35,7 @@
           <a href="#bookings" class="nav-item">Bookings</a>
           <a href="#booking-archive" class="nav-item">Booking Archive</a>
           <a href="#refunds" class="nav-item">Refunds</a>
+          <a href="payments.html" class="nav-item">Payments</a>
           <a href="#keycards" class="nav-item">Keycards</a>
           <a href="#reviews" class="nav-item">Reviews <span id="navPending" class="nav-count" hidden></span></a>
           <a href="#reports" class="nav-item">Reports</a>
@@ -394,6 +398,7 @@
     <p id="bookingDialogStatus" class="feedback-banner" role="status"></p>
     <div id="bookingDetailContent" hidden>
       <dl id="bookingDetailValues" class="report-values"></dl>
+      <div id="admin-booking-finance"></div>
       <h3>Status history</h3>
       <ol id="bookingHistory" class="booking-history"></ol>
     </div>

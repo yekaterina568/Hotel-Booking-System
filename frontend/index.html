@@ -5,64 +5,66 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Hotel PMS — Front-Desk Operations</title>
   <link rel="stylesheet" href="styles.css">
+  <script src="i18n-dictionary.js" defer></script>
+  <script src="i18n.js" defer></script>
   <script src="auth.js" defer></script>
+  <script src="finance.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="public-reviews.js" defer></script>
 </head>
 <body>
-  <!-- Operator Login & Registration Gate -->
   <div id="authScreen" class="auth-screen" hidden>
     <div class="auth-card">
       <div class="auth-header">
-        <div class="auth-logo">H</div>
+        <div class="auth-logo" aria-hidden="true">H</div>
         <h1 class="auth-title">Grand Almaty PMS</h1>
-        <p class="auth-sub">Front-Desk Operator Access Portal</p>
+        <p class="auth-sub">Hotel Booking System</p>
       </div>
-
       <div class="auth-tabs">
-        <button type="button" id="tabLoginBtn" class="auth-tab active">Sign In</button>
-        <button type="button" id="tabRegisterBtn" class="auth-tab">Register</button>
+        <button type="button" id="tabLoginBtn" class="auth-tab active" data-auth-tab="login" aria-pressed="true">Sign in</button>
+        <button type="button" id="guestRegisterTab" class="auth-tab" data-auth-tab="guest" aria-pressed="false">Guest sign-up</button>
+        <button type="button" id="tabRegisterBtn" class="auth-tab" data-auth-tab="staff" aria-pressed="false">Staff display name</button>
       </div>
-
-      <!-- Login Form -->
-      <form id="operatorLoginForm" class="auth-form">
+      <form id="operatorLoginForm" class="auth-form" data-auth-form="login">
         <div class="field-group">
-          <label for="loginUsername">Operator Username</label>
-          <input type="text" id="loginUsername" autocomplete="username" required />
+          <label for="loginUsername">Username</label>
+          <input type="text" id="loginUsername" name="username" autocomplete="username" required>
         </div>
         <div class="field-group">
           <label for="loginPassword">Password</label>
-          <input type="password" id="loginPassword" autocomplete="current-password" required />
+          <input type="password" id="loginPassword" name="password" autocomplete="current-password" required>
         </div>
         <button type="submit" class="btn btn-primary btn-full">Sign In to Portal</button>
       </form>
-
-      <!-- Registration Form -->
-      <form id="operatorRegisterForm" class="auth-form" style="display: none;">
+      <form id="guestAccountRegistration" class="auth-form" data-auth-form="guest" hidden>
+        <div class="field-group"><label for="signUpFirstName">First name</label><input id="signUpFirstName" name="firstName" maxlength="30" autocomplete="given-name" required></div>
+        <div class="field-group"><label for="signUpLastName">Last name</label><input id="signUpLastName" name="lastName" maxlength="30" autocomplete="family-name" required></div>
+        <div class="field-group"><label for="signUpPassport">Passport number</label><input id="signUpPassport" name="passportNum" maxlength="20" required></div>
+        <div class="field-group"><label for="signUpPhone">Phone number</label><input id="signUpPhone" name="phoneNum" type="tel" autocomplete="tel" required></div>
+        <div class="field-group"><label for="signUpUsername">Username</label><input id="signUpUsername" name="username" autocomplete="username" minlength="3" maxlength="50" required></div>
+        <div class="field-group"><label for="signUpPassword">Password</label><input id="signUpPassword" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></div>
+        <p class="panel-desc">Use at least 8 characters, including a letter and a digit. If you have stayed here before, ask the Front Desk to set up your account.</p>
+        <button type="submit" class="btn btn-primary btn-full">Create guest account</button>
+      </form>
+      <form id="operatorRegisterForm" class="auth-form" data-auth-form="staff" hidden>
         <div class="field-group">
-          <label for="regOpFullName">Full Name</label>
-          <input type="text" id="regOpFullName" placeholder="e.g. Aruzhan Tanatar" required />
+          <label for="regOpFullName">Display name</label>
+          <input type="text" id="regOpFullName" name="fullName" autocomplete="name" maxlength="60" required>
         </div>
         <div class="field-group">
-          <label for="regOpUsername">System Username</label>
-          <input type="text" id="regOpUsername" autocomplete="username" required />
+          <label for="regOpUsername">Username</label>
+          <input type="text" id="regOpUsername" name="username" autocomplete="username" required>
         </div>
         <div class="field-group">
-          <label for="regOpRole">Position / Role</label>
-          <select id="regOpRole">
-            <option value="Front-Desk Admin">Front-Desk Admin</option>
-            <option value="Shift Supervisor">Shift Supervisor</option>
-            <option value="Receptionist">Receptionist</option>
-          </select>
+          <label for="regOpPassword">Password</label>
+          <input type="password" id="regOpPassword" name="password" autocomplete="current-password" required>
         </div>
-        <div class="field-group">
-          <label for="regOpPassword">System Password</label>
-          <input type="password" id="regOpPassword" autocomplete="current-password" required />
-        </div>
-        <p class="panel-desc">Use the hotel system account. Your name and role are saved as your operator profile on this computer.</p>
-        <button type="submit" class="btn btn-primary btn-full">Register & Enter Portal</button>
+        <p class="panel-desc">Sign in with your existing staff account to save a display name on this device.</p>
+        <button type="submit" class="btn btn-primary btn-full">Save name and sign in</button>
       </form>
 
       <div id="authMsg" role="status"></div>
+      <p class="auth-sub"><a href="reviews.html">Guest reviews</a></p>
     </div>
   </div>
 
@@ -84,9 +86,10 @@
         <a href="#booking-section" data-tab="booking" class="nav-item">New Booking</a>
         <a href="#checkout-section" data-tab="checkout" class="nav-item">Departures &amp; Check-out</a>
         <a href="#refunds-section" data-tab="refunds" class="nav-item">Billing & Refunds</a>
-        <a href="#reviews-section" data-tab="reviews" class="nav-item">2GIS Reviews & Rating</a>
+        <a href="#reviews-section" data-tab="reviews" class="nav-item">Guest reviews</a>
         <a href="reception.html" class="nav-item">Receptionist Panel</a>
         <a href="admin.html" class="nav-item">Administration</a>
+        <a href="payments.html" class="nav-item">Payments</a>
       </nav>
 
       <div class="operator-box">
@@ -240,6 +243,8 @@
               </div>
             </div>
             <div id="manageBookingMsg"></div>
+            <div id="manageFinance"></div>
+            <a href="payments.html" id="managePayments" class="btn" hidden>Payments</a>
           </div>
         </section>
 
@@ -390,74 +395,7 @@
           </div>
         </section>
 
-        <!-- Section 5: 2GIS Hotel Feedback & Rating with Filters -->
-        <section id="reviews-section" class="panel" style="display: none;">
-          <div class="gis-header-card">
-            <div class="gis-hotel-meta">
-              <span class="gis-badge">2GIS Verified • Hotel</span>
-              <h2 class="gis-hotel-title">Grand Almaty Hotel & Spa</h2>
-              <p class="gis-hotel-sub">Almaty, Dostyk Ave 105 • 5-Star Business & Leisure Hotel</p>
-            </div>
-
-            <div class="gis-score-box">
-              <div class="gis-big-rating">
-                <div id="gisAvgScore" class="gis-score-num">4.8</div>
-                <div class="gis-stars-row">★★★★★</div>
-                <div id="gisTotalCount" class="gis-count-label">5 reviews on 2GIS</div>
-              </div>
-              <div id="gisBarsContainer" class="gis-bars">
-                <!-- Rating distribution bars -->
-              </div>
-            </div>
-          </div>
-
-          <div class="panel-body border-bottom">
-            <form id="reviewForm" class="reg-form-grid">
-              <div class="field-group">
-                <label for="reviewAuthor">Guest Name</label>
-                <input type="text" id="reviewAuthor" placeholder="Your full name" required />
-              </div>
-              <div class="field-group">
-                <label>Hotel Rating (1 to 5)</label>
-                <div class="star-picker" id="starPicker">
-                  <button type="button" class="star-btn" data-rating="1">1 ★</button>
-                  <button type="button" class="star-btn" data-rating="2">2 ★</button>
-                  <button type="button" class="star-btn" data-rating="3">3 ★</button>
-                  <button type="button" class="star-btn" data-rating="4">4 ★</button>
-                  <button type="button" class="star-btn selected" data-rating="5">5 ★</button>
-                </div>
-              </div>
-              <div class="field-group full-row">
-                <label for="reviewComment">Feedback about Grand Almaty Hotel</label>
-                <textarea id="reviewComment" placeholder="Share impressions about room cleanliness, staff hospitality, breakfast, or check-in speed..." required></textarea>
-              </div>
-              <div class="full-row">
-                <button type="submit" class="btn btn-primary">Publish 2GIS Review</button>
-              </div>
-            </form>
-            <div id="reviewMsg"></div>
-          </div>
-
-          <!-- 2GIS Feedback Filter & Sort Bar -->
-          <div class="filter-toolbar">
-            <div class="filter-pills" id="reviewRatingFilters">
-              <button type="button" class="filter-pill active" data-star="all">All Reviews</button>
-              <button type="button" class="filter-pill" data-star="5">5 ★</button>
-              <button type="button" class="filter-pill" data-star="4">4 ★</button>
-              <button type="button" class="filter-pill" data-star="low">3 ★ & below</button>
-            </div>
-            <div class="filter-controls">
-              <input type="text" id="reviewSearchInput" placeholder="Search in reviews..." />
-              <select id="reviewSortSelect">
-                <option value="newest">Newest first</option>
-                <option value="highest">Highest rating</option>
-                <option value="lowest">Lowest rating</option>
-              </select>
-            </div>
-          </div>
-
-          <div id="reviewsList" class="reviews-list"></div>
-        </section>
+        <section id="reviews-section" class="panel" style="display: none;" data-public-reviews></section>
       </main>
     </div>
   </div>

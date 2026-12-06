@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guest Account · Hotel Booking System</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="role-pages.css">
+  <script defer src="i18n-dictionary.js"></script>
+  <script defer src="i18n.js"></script>
+  <script defer src="auth.js"></script>
+  <script defer src="finance.js"></script>
+  <script defer src="guest.js"></script>
+</head>
+<body class="role-page">
+  <header class="role-header">
+    <a href="guest.html" class="role-brand">Guest Account</a>
+    <button type="button" class="btn btn-secondary" id="guest-logout" hidden>Sign out</button>
+  </header>
+  <main class="role-main">
+    <p id="guest-access" role="status">Loading your account…</p>
+    <div id="guest-app" hidden>
+      <section class="role-intro" aria-labelledby="guest-heading">
+        <h1 id="guest-heading">Your stays</h1>
+        <p id="guest-summary"></p>
+        <nav aria-label="Guest navigation" class="role-nav">
+          <a href="#guest-booking">Find a room</a>
+          <a href="#guest-stays">My bookings</a>
+          <a href="#guest-profile">Profile</a>
+          <a href="#guest-reviews">My reviews</a>
+          <a href="reviews.html">Guest reviews</a>
+        </nav>
+      </section>
+
+      <section id="guest-booking" class="role-card" aria-labelledby="guest-book-heading">
+        <h2 id="guest-book-heading">Find a room</h2>
+        <form id="guest-search" class="role-fields">
+          <label>Hotel<select name="hotelId" required></select></label>
+          <label>Arrival<input name="from" type="date" required></label>
+          <label>Departure<input name="to" type="date" required></label>
+          <label>Room type<select name="roomType">
+            <option value="">All room types</option>
+            <option value="SINGLE">Single</option><option value="DOUBLE">Double</option>
+            <option value="TWIN">Twin</option><option value="TRIPLE">Triple</option>
+            <option value="FAMILY">Family</option><option value="SUITE">Suite</option>
+            <option value="DELUXE">Deluxe</option><option value="PRESIDENTIAL">Presidential</option>
+          </select></label>
+          <button class="btn btn-primary" type="submit">Search availability</button>
+        </form>
+        <p id="guest-book-message" class="role-status" role="status"></p>
+        <div id="guest-rooms" class="role-list"></div>
+      </section>
+
+      <section id="guest-stays" class="role-card" aria-labelledby="guest-stays-heading">
+        <h2 id="guest-stays-heading">My bookings</h2>
+        <label class="role-filter">Show bookings<select id="guest-scope">
+          <option value="all">All bookings</option><option value="upcoming">Upcoming</option>
+          <option value="past">Past stays</option><option value="cancelled">Cancelled</option>
+        </select></label>
+        <p id="guest-stays-message" class="role-status" role="status"></p>
+        <div id="guest-stay-list" class="role-list"></div>
+      </section>
+
+      <section id="guest-profile" class="role-card" aria-labelledby="guest-profile-heading">
+        <h2 id="guest-profile-heading">Profile</h2>
+        <p id="guest-profile-summary" class="role-muted"></p>
+        <form id="guest-profile-form" class="role-fields">
+          <label>First name<input name="firstName" maxlength="30" autocomplete="given-name" required></label>
+          <label>Last name<input name="lastName" maxlength="30" autocomplete="family-name" required></label>
+          <label>Phone number<input name="phoneNum" type="tel" autocomplete="tel" required></label>
+          <button class="btn btn-primary" type="submit">Save profile</button>
+        </form>
+        <p id="guest-profile-message" class="role-status" role="status"></p>
+        <h3>Change password</h3>
+        <form id="guest-password-form" class="role-fields">
+          <label>Current password<input name="currentPassword" type="password" autocomplete="current-password" required></label>
+          <label>New password<input name="newPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>
+          <button class="btn btn-primary" type="submit">Change password</button>
+        </form>
+        <p id="guest-password-message" class="role-status" role="status"></p>
+      </section>
+
+      <section id="guest-reviews" class="role-card" aria-labelledby="guest-reviews-heading">
+        <h2 id="guest-reviews-heading">My reviews</h2>
+        <p>Open a completed booking to leave a review.</p>
+        <p id="guest-reviews-message" class="role-status" role="status"></p>
+        <div id="guest-review-list" class="role-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="guest-detail" class="role-dialog" aria-labelledby="guest-detail-heading">
+    <header><h2 id="guest-detail-heading">Booking details</h2><button type="button" class="btn btn-secondary" data-close>Close</button></header>
+    <p id="guest-detail-message" class="role-status" role="status"></p>
+    <dl id="guest-detail-values" class="role-values"></dl>
+    <div id="guest-finance"></div>
+    <section id="guest-history-section" hidden><h3>Booking history</h3><ul id="guest-history"></ul></section>
+    <form id="guest-cancel-form" hidden>
+      <h3>Cancellation preview</h3>
+      <p id="guest-cancel-preview"></p>
+      <p id="guest-cancel-rule" class="role-muted"></p>
+      <p>Hotel staff record eligible refunds after cancellation.</p>
+      <button class="btn btn-danger" type="submit">Cancel booking</button>
+    </form>
+    <form id="guest-review-form" hidden>
+      <h3>Leave a review</h3>
+      <label>Rating<select name="rating" required>
+        <option value="">Choose a rating</option><option value="5">5</option><option value="4">4</option>
+        <option value="3">3</option><option value="2">2</option><option value="1">1</option>
+      </select></label>
+      <label>Review text<textarea name="comment" maxlength="2000" rows="4" required></textarea></label>
+      <button class="btn btn-primary" type="submit">Submit for moderation</button>
+    </form>
+  </dialog>
+</body>
+</html>

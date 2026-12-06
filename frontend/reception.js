@@ -5,6 +5,7 @@
   const detail = byId('reservation-detail');
   const create = byId('create-reservation');
   const register = byId('register-guest');
+  const guestAccount = byId('reception-guest-account');
   const bookingForm = byId('create-reservation-form');
   const actionForm = byId('reservation-action');
   const statuses = {
@@ -20,9 +21,12 @@
     rooms: ['Rooms', 'Check availability for a stay and see each room’s occupancy and cleaning status.'],
     guests: ['Guests', 'Find registered guests or register a new guest.']
   };
-  const dateOnly = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', dateStyle: 'medium' });
-  const weekday = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short' });
-  const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+  const dateOnly = {
+    format: value => hotelI18n.date(value, { timeZone: 'UTC', dateStyle: 'medium' }),
+    formatRange: (from, to) => hotelI18n.dateRange(from, to, { timeZone: 'UTC', dateStyle: 'medium' })
+  };
+  const weekday = { format: value => hotelI18n.date(value, { timeZone: 'UTC', weekday: 'short' }) };
+  const currency = { format: hotelI18n.money };
   const compactCalendar = matchMedia('(max-width: 500px)');
   const DAY_MS = 86_400_000;
   let metadata;
@@ -68,7 +72,7 @@
     if (!response.ok) {
       const fallback = response.status === 403 ? 'This account does not have access to that operation.' :
         'Request failed (HTTP ' + response.status + ').';
-      throw new Error(result?.detail || result?.message || fallback);
+      throw new Error(hotelI18n.error(result, response.status, fallback));
     }
     return result;
   }
@@ -91,8 +95,7 @@
   }
   function timeLabel(timestamp) {
     if (!timestamp) return '—';
-    return new Intl.DateTimeFormat('en-GB', { timeZone: metadata.zone, dateStyle: 'medium', timeStyle: 'short' })
-      .format(new Date(timestamp));
+    return hotelI18n.date(timestamp, { timeZone: metadata.zone, dateStyle: 'medium', timeStyle: 'short' });
   }
 
   function timeInHotelZone(date, time) {
@@ -110,7 +113,7 @@
     return ['year', 'month', 'day'].map(unit => parts.find(part => part.type === unit).value).join('-');
   }
 
-  function titleCase(text) { return text[0] + text.slice(1).toLowerCase(); }
+  function titleCase(text) { return hotelI18n.status(text); }
 
   function setOptions(select, options, selectedValue) {
     select.replaceChildren(...options.map(([value, label]) => new Option(label, value)));
@@ -153,6 +156,17 @@
     for (const field of fields) {
       const input = field.lastElementChild;
       if (selected[input.name] != null) input.value = selected[input.name];
+    }
+    const canClear = fields.some(field => field.lastElementChild.type !== 'date');
+    if (canClear) {
+      const clear = button('Clear filters', () => {
+        for (const field of fields) {
+          const input = field.lastElementChild;
+          if (input.type !== 'date') input.value = '';
+        }
+        form.requestSubmit();
+      });
+      form.append(clear);
     }
     form.addEventListener('submit', event => {
       event.preventDefault();
@@ -266,7 +280,7 @@
     ], filters, values => {
       const length = daysBetween(values.from, values.through) + 1;
       if (!Number.isFinite(length) || length < 1 || length > metadata.maxCalendarDays || values.through >= '9999-12-31') {
-        form.elements.through.setCustomValidity('Select 1 to ' + metadata.maxCalendarDays + ' calendar days.');
+        form.elements.through.setCustomValidity(hotelI18n.t('Select 1 to {days} calendar days.', { days: metadata.maxCalendarDays }));
         form.reportValidity();
         return;
       }
@@ -329,14 +343,16 @@
         cell.classList.add('today');
         cell.setAttribute('aria-current', 'date');
       }
-      cell.append(element('strong', dateOnly.format(dateObject(date)).split(' ').slice(0, 2).join(' ')));
+      cell.append(element('strong', hotelI18n.date(dateObject(date), { timeZone: 'UTC', day: 'numeric', month: 'short' })));
       header.append(cell);
     }
     inner.append(header);
     const byRoom = Map.groupBy(data.stays, stay => stay.reservation.roomId);
     for (const [hotel, rooms] of Map.groupBy(data.rooms, item => item.room.hotelId)) {
       const group = element('div', null, 'calendar-group');
-      group.append(element('h3', rooms[0].room.hotel));
+      const hotelName = element('h3', rooms[0].room.hotel);
+      hotelName.translate = false;
+      group.append(hotelName);
       group.dataset.hotelId = hotel;
       inner.append(group);
       for (const room of rooms) inner.append(calendarRow(room, byRoom.get(room.room.roomId) || [], dates, data));
@@ -476,7 +492,12 @@
       page = 1;
       refresh();
     }, submitLabel);
-    if (section === 'guests') container.append(button('Register guest', () => openRegistration(false)));
+    if (section === 'guests') {
+      const controls = element('div', null, 'reception-actions');
+      controls.append(button('Register guest', () => openRegistration(false)),
+        button('Create guest login', openGuestAccount));
+      container.append(controls);
+    }
     const refresh = buildResultLoader(container, signal =>
       request(query('/reception/' + section, { ...filters, page }), { signal }), (result, data) => {
       const rows = section === 'guests'
@@ -611,13 +632,13 @@
     (extending ? field : byId('dismiss-action')).focus();
   }
 
-  function drawDetail(booking, actions) {
+  function drawDetail(booking, actions, readyToCheckIn) {
     byId('reservation-title').textContent = 'Reservation #' + booking.bookingId;
     const info = element('dl', null, 'reception-details');
     for (const [label, value] of [
       ['Guest', booking.guest], ['Hotel', booking.hotel], ['Room', booking.roomNumber + ' · ' + titleCase(booking.roomType)],
       ['Expected arrival', timeLabel(booking.expectedArrival)], ['Expected departure', timeLabel(booking.expectedDeparture)],
-      ['Status', bookingStatus(booking.state)], ['Nights', booking.nights], ['Room total', currency.format(booking.totalPrice)]
+      ['Status', bookingStatus(booking.state)], ['Nights', hotelI18n.number(booking.nights)]
     ]) {
       const data = element('dd');
       if (value instanceof Node) data.append(value);
@@ -632,7 +653,10 @@
       const [title, description] = operations[action];
       controls.append(button(title, () => showAction(booking, action, title, description)));
     }
-    byId('reservation-detail-content').replaceChildren(info, controls);
+    if (readyToCheckIn === false) controls.append(element('p', 'The room must be cleaned before check-in.', 'reception-muted'));
+    const finance = element('section', null, 'reception-finance');
+    byId('reservation-detail-content').replaceChildren(info, controls, finance);
+    window.hotelFinance.load(`/bookings/${booking.bookingId}/finance`, finance);
     return controls;
   }
 
@@ -651,20 +675,27 @@
       const booking = await request('/reception/reservations/' + id, { signal: controller.signal });
       if (controller.signal.aborted) return;
       const actions = [];
-      if (booking.state === 'CONFIRMED') actions.push('check-in', 'cancel');
+      let readyToCheckIn;
+      if (booking.state === 'CONFIRMED') {
+        const room = await request(`/rooms/${booking.roomId}`, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        readyToCheckIn = room.cleaningState === 'CLEANED';
+        if (readyToCheckIn) actions.push('check-in');
+        actions.push('cancel');
+      }
       if (booking.state === 'CHECKEDIN') actions.push('check-out');
       const extensionLimit = addDays(hotelDate(booking.expectedArrival), metadata.maxStayNights);
       if (['CONFIRMED', 'CHECKEDIN'].includes(booking.state) && extensionLimit >= metadata.today &&
           extensionLimit > hotelDate(booking.expectedDeparture)) actions.push('extend');
-      const controls = drawDetail(booking, actions);
+      const controls = drawDetail(booking, actions, readyToCheckIn);
       report(message);
       if (actions.includes(initialAction)) showAction(booking, initialAction, ...operations[initialAction]);
       if (booking.state === 'CANCELLED') {
         const quote = await request('/bookings/' + id + '/refund/quote', { signal: controller.signal });
         if (controller.signal.aborted) return;
         if (quote.eligible) controls.append(button('Issue refund', () => showAction(booking, 'refund',
-          'Issue refund', 'Record a refund of ' + currency.format(quote.refundAmount) + ' under the current cancellation policy?')));
-        else report(message, quote.message);
+          'Issue refund', hotelI18n.t('Record a refund of {amount} under the current cancellation policy?', { amount: currency.format(quote.refundAmount) }))));
+        else report(message, hotelI18n.reason(quote.message));
       }
     } catch (error) {
       if (!controller.signal.aborted) report(message, error.message, 'error');
@@ -722,7 +753,7 @@
     const { from, to } = bookingForm.elements;
     const nights = daysBetween(from.value, to.value);
     const label = room && nights > 0
-      ? nights + ' night' + (nights === 1 ? '' : 's') + ' · Estimated total ' + currency.format(nights * room.nightlyRate)
+      ? hotelI18n.t('{count} nights · Estimated total {total}', { count: nights, total: currency.format(nights * room.nightlyRate) })
       : '';
     byId('create-estimate').textContent = label;
   }
@@ -795,8 +826,9 @@
     bookingForm.elements.from.value = from;
     bookingForm.elements.to.value = to;
     setOptions(bookingForm.elements.hotelId, hotelOptions(), room?.hotelId ?? filtersBySection.get(currentSection)?.hotelId);
-    byId('standard-times').textContent = 'Check-in ' + metadata.checkInTime.slice(0, 5) +
-      ' · Check-out ' + metadata.checkOutTime.slice(0, 5) + ' (' + metadata.zone + ')';
+    byId('standard-times').textContent = hotelI18n.t('Check-in {arrival} · Check-out {departure} ({zone})', {
+      arrival: metadata.checkInTime.slice(0, 5), departure: metadata.checkOutTime.slice(0, 5), zone: metadata.zone
+    });
     create.showModal();
     loadAvailableRooms(room?.roomId);
     loadGuests();
@@ -856,7 +888,20 @@
     }
   });
 
-  for (const dialog of [detail, create, register]) {
+  const guestAccountForm = byId('reception-guest-account-form');
+  function openGuestAccount() {
+    guestAccountForm.reset();
+    report(byId('reception-guest-account-message'));
+    guestAccount.showModal();
+  }
+  submitForm(guestAccountForm, byId('reception-guest-account-message'), async fields => {
+    await request('/guest-accounts', { method: 'POST', data: Object.fromEntries(fields) });
+    guestAccountForm.reset();
+    guestAccount.close();
+    report(notice, 'Guest login created.', 'success');
+  });
+
+  for (const dialog of [detail, create, register, guestAccount]) {
     dialog.addEventListener('cancel', event => {
       if (dialog.querySelector('form[data-pending]')) event.preventDefault();
     });
@@ -883,7 +928,7 @@
     calendarEnd = null;
     filtersBySection.clear();
     viewRequest?.abort();
-    for (const dialog of [register, create, detail]) if (dialog.open) dialog.close();
+    for (const dialog of [register, create, detail, guestAccount]) if (dialog.open) dialog.close();
     byId('reception-app').hidden = true;
     view.replaceChildren();
     byId('reception-sign-in').hidden = false;
@@ -898,6 +943,7 @@
     }
     metadata = await request('/reception/metadata');
     byId('reception-username').textContent = account.username;
+    byId('reception-username').translate = false;
     const admin = account.roles.includes('ADMIN');
     byId('reception-role').textContent = admin ? 'Administrator' : 'Receptionist';
     byId('reception-admin-link').hidden = !admin;
