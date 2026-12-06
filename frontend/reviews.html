@@ -3,21 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Guest reviews</title>
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="reception.css">
+  <title>Guest reviews · Hotel Booking</title>
+  <link rel="stylesheet" href="theme-v2.css">
+  <link rel="stylesheet" href="guest-site.css">
+  <script defer src="runtime-config.js"></script>
   <script defer src="i18n-dictionary.js"></script>
   <script defer src="i18n.js"></script>
+  <script defer src="site-translations.js"></script>
   <script defer src="auth.js"></script>
-  <script defer src="public-reviews.js"></script>
+  <script defer src="site-shell.js"></script>
+  <script defer src="site-reviews.js"></script>
 </head>
-<body class="reception-page">
-  <main class="reception-main">
-    <header class="reception-header">
+<body class="site-page" data-site-page="reviews">
+  <header data-site-header></header>
+  <main id="main-content" class="site-container site-content">
+    <div class="site-intro">
+      <nav class="site-crumb" aria-label="Breadcrumb"><a href="index.html">Home</a><span aria-hidden="true">/</span><span aria-current="page">Guest reviews</span></nav>
       <h1>Guest reviews</h1>
-      <a class="reception-button" href="index.html">Hotel Booking System</a>
-    </header>
-    <section class="panel" data-public-reviews data-auto-load></section>
+      <p>Read published reviews of the properties in our catalog.</p>
+    </div>
+    <section data-public-reviews data-auto-load aria-label="Published hotel reviews"></section>
   </main>
+  <footer data-site-footer></footer>
 </body>
 </html>

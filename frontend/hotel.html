@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hotel details · Hotel Booking</title>
+  <link rel="stylesheet" href="theme-v2.css">
+  <link rel="stylesheet" href="guest-site.css">
+  <script defer src="runtime-config.js"></script>
+  <script defer src="i18n-dictionary.js"></script>
+  <script defer src="i18n.js"></script>
+  <script defer src="site-translations.js"></script>
+  <script defer src="auth.js"></script>
+  <script defer src="site-shell.js"></script>
+  <script defer src="guest-site.js"></script>
+</head>
+<body class="site-page" data-site-page="hotel">
+  <header data-site-header></header>
+  <main id="main-content" class="site-container site-content">
+    <nav class="site-crumb" aria-label="Breadcrumb"><a href="index.html">Home</a><span aria-hidden="true">/</span><a href="hotels.html" data-hotel-back>Hotels</a><span aria-hidden="true">/</span><span aria-current="page" data-hotel-crumb>Hotel details</span></nav>
+    <div data-hotel-detail-status class="site-status" role="status">Loading hotel…</div>
+    <article data-hotel-detail hidden>
+      <header class="site-property-heading">
+        <div>
+          <p class="site-property-city" data-property-city translate="no"></p>
+          <h1 data-property-name data-testid="hotel-name" translate="no"></h1>
+          <p class="site-property-address" data-property-address translate="no"></p>
+        </div>
+        <a href="#hotel-reviews" class="site-rating-pill" data-property-rating hidden></a>
+      </header>
+      <div class="site-property-layout">
+        <div class="site-property-main">
+          <div class="site-property-art" data-property-art aria-hidden="true"></div>
+          <section aria-labelledby="hotel-about-title" data-property-about hidden>
+            <h2 id="hotel-about-title">About the hotel</h2>
+            <p data-property-description translate="no"></p>
+          </section>
+          <section id="hotel-rooms" aria-labelledby="hotel-rooms-title">
+            <div class="site-section-heading">
+              <h2 id="hotel-rooms-title">Available rooms</h2>
+              <span class="site-count" data-room-count></span>
+            </div>
+            <div class="site-status" data-room-status role="status">Choose your dates to see availability.</div>
+            <div class="site-room-list" data-room-results data-testid="room-results"></div>
+          </section>
+          <section id="hotel-reviews" aria-labelledby="hotel-reviews-title">
+            <div class="site-section-heading">
+              <h2 id="hotel-reviews-title">Guest reviews</h2>
+              <a class="site-text-link" href="reviews.html" data-all-hotel-reviews hidden>See all reviews <span aria-hidden="true">→</span></a>
+            </div>
+            <div class="site-status" data-hotel-review-status role="status">Loading reviews…</div>
+            <div class="site-review-list" data-hotel-review-list></div>
+          </section>
+        </div>
+        <aside class="site-panel site-booking-rail" aria-labelledby="stay-selection-title">
+          <h2 id="stay-selection-title">Choose your dates</h2>
+          <p class="site-muted">Availability and prices are shown for the full stay.</p>
+          <form action="hotel.html" method="get" class="site-form site-stacked-form" data-date-form data-room-filter>
+            <div data-hotel-form-context></div>
+            <div class="site-date-pair">
+              <label class="site-field">Check-in <input name="from" type="date" required></label>
+              <label class="site-field">Check-out <input name="to" type="date" required></label>
+            </div>
+            <label class="site-field">Room type
+              <select name="roomType">
+                <option value="">All room types</option>
+                <option value="SINGLE">Single</option>
+                <option value="DOUBLE">Double</option>
+                <option value="TWIN">Twin</option>
+                <option value="TRIPLE">Triple</option>
+                <option value="SUITE">Suite</option>
+                <option value="FAMILY">Family</option>
+                <option value="DELUXE">Deluxe</option>
+                <option value="PRESIDENTIAL">Presidential</option>
+              </select>
+            </label>
+            <p class="site-form-message" data-date-message role="status" hidden></p>
+            <button type="submit" class="site-button primary" data-testid="check-availability">Check availability <span aria-hidden="true">→</span></button>
+          </form>
+          <dl class="site-stay-times">
+            <div><dt>Check-in</dt><dd data-check-in>—</dd></div>
+            <div><dt>Check-out</dt><dd data-check-out>—</dd></div>
+          </dl>
+        </aside>
+      </div>
+    </article>
+  </main>
+  <footer data-site-footer></footer>
+</body>
+</html>
