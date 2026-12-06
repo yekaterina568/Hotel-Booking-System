@@ -1,0 +1,7 @@
+V2 isolated PostgreSQL verification, 2026-12-07
+
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.724 s -- in com.hotelbooking.payment.service.FinancePostgresTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.122 s -- in com.hotelbooking.admin.Week13PostgresTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.250 s -- in com.hotelbooking.reception.ReceptionPostgresTest
+[INFO] Tests run: 178, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS

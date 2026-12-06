@@ -33,9 +33,11 @@ set +a
 (cd backend && ./mvnw spring-boot:run)
 ```
 
-Liquibase creates the schema, the Grand Almaty hotel and four sample rooms. Open the [sign-in page](http://localhost:3000/) and use the configured staff credentials or register a guest account. The API listens on port 8080 and the website on port 3000.
+Liquibase creates the schema, the Grand Almaty hotel and four sample rooms. Open the [hotel website](http://localhost:3000/) to browse the catalogue or sign in. The API listens on port 8080 and the website on port 3000.
 
-The [BIS demonstration guide](docs/final/DEMO_GUIDE.md) provides commands for an isolated database, synthetic accounts for all four roles, a live walkthrough and the backup video script.
+The [BIS demonstration guide](docs/final/DEMO_GUIDE.md) documents the walkthrough and backup video for V1 at `bis-final-v1`.
+
+Use the [V1 and V2 preview guide](docs/frontend-v2/PREVIEW_GUIDE.md) to compare the tagged BIS version and V2 side by side.
 
 ## Verification
 

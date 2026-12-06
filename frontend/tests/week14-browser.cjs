@@ -74,7 +74,7 @@ async function main() {
     const riverside = metadata.hotels.find(hotel => hotel.name === 'Riverside Hotel (Week 14 Demo)');
     assert.ok(riverside, 'Load docs/week14/demo-data.sql into the fresh Week 14 demo database.');
 
-    await page.goto(front + '/index.html');
+    await page.goto(front + '/sign-in.html?mode=staff');
     await page.locator('#loginUsername').fill(staff[0]);
     await page.locator('#loginPassword').fill('invalid-demo-password');
     await page.locator('#operatorLoginForm button[type="submit"]').click();
@@ -89,7 +89,7 @@ async function main() {
     assert.equal(await page.locator('.calendar-day').count(), 7);
     assert.equal(await page.locator('.calendar-bar[data-state="CANCELLED"],.calendar-bar[data-state="ARCHIVED"]').count(), 0);
     await screenshot(page, 'calendar-desktop.png');
-    console.log('PASS Receptionist sign-in redirects from the existing Front Desk and loads a PostgreSQL-backed week.');
+    console.log('PASS The staff sign-in screen directs Receptionist to a PostgreSQL-backed calendar week.');
 
     const dateFields = page.locator('.reception-filters');
     await page.route('**/api/reception/calendar?*', route => route.abort(), { times: 1 });
@@ -300,6 +300,6 @@ async function main() {
 }
 
 main().catch(error => {
-  console.error(error);
+  console.error(String(error.stack || error).replace(/Authorization:[^\r\n]*/gi, 'Authorization: [redacted]'));
   process.exitCode = 1;
 });

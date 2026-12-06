@@ -1,0 +1,10 @@
+V2 isolated PostgreSQL verification, 2026-12-07
+
+PASS self-registration and validation, existing profile protection, and staff-created guest login
+PASS full CRUD on a dependency-free hotel and dependency protection
+PASS guest availability and booking persist to reception, overlap rejected, profile updated, old password rejected
+PASS anonymous, two isolated guests, staff permissions, and housekeeping access boundaries
+PASS idempotent partial payment, guest preview, cancellation, paid refund cap, and duplicate refund rejection
+PASS payment lists/filtering/paging, zero rejected, concurrent completions settle only 300, frozen rate and unpaid refund denied
+PASS checkout → Dirty, check-in conflicts for Dirty/Cleaning, success for Cleaned, and checkout debt can be recorded
+PASS review ownership and uniqueness, moderation, safe public DTO and published-only rating

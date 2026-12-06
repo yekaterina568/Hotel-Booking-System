@@ -190,7 +190,7 @@ async function main() {
     await fillGuest('123');
     await hasText(page.locator('#registrationMsg'), 'Registration failed (400)');
     await fillGuest('+77000000001');
-    await hasText(page.locator('#registrationMsg'), 'registered in Database!');
+    await hasText(page.locator('#registrationMsg'), 'registered successfully.');
     await fillGuest('+77000000001');
     await hasText(page.locator('#registrationMsg'), 'Registration failed (409)');
     console.log('PASS Guest registration rejected an invalid phone and a duplicate passport, and saved valid data.');
@@ -251,8 +251,9 @@ async function main() {
 
     await nav(page, 'Departures & Check-out').click();
     const checkout = page.getByRole('button', { name: 'Check-out', exact: true }).first();
-    page.once('dialog', confirmation => confirmation.accept());
     await checkout.click();
+    await page.getByRole('dialog', { name: 'Confirm check-out' })
+      .getByRole('button', { name: 'Check-out', exact: true }).click();
     await hasText(page.locator('#checkoutMsg'), 'marked Dirty and keycards deactivated');
     await openAdministration(page);
     await nav(page, 'Bookings').click();
@@ -271,8 +272,9 @@ async function main() {
     await page.getByRole('button', { name: 'Calculate' }).click();
     await hasText(page.locator('#refundMsg'), '100%');
     assert.equal(await page.locator('#refundAmount').inputValue(), '599.25');
-    page.once('dialog', confirmation => confirmation.accept());
     await page.getByRole('button', { name: 'Issue Refund' }).click();
+    await page.getByRole('dialog', { name: 'Confirm refund' })
+      .getByRole('button', { name: 'Issue Refund', exact: true }).click();
     await hasText(page.locator('#refundMsg'), /Refund #\d+ recorded.*\$599\.25/);
     await page.locator('#refundBookingId').fill(bookingId);
     await page.getByRole('button', { name: 'Calculate' }).click();
@@ -335,7 +337,7 @@ async function main() {
 
     const operatorContext = await newContext(browser, browserContext);
     const operator = watch(await operatorContext.newPage());
-    await operator.goto(front + '/index.html');
+    await operator.goto(front + '/front-desk.html');
     await operator.locator('#tabRegisterBtn').click();
     await operator.locator('#regOpFullName').fill('Browser Operator');
     await operator.locator('#regOpUsername').fill(username);
@@ -377,6 +379,6 @@ async function main() {
 }
 
 main().catch(error => {
-  console.error(error);
+  console.error(String(error.stack || error).replace(/Authorization:[^\r\n]*/gi, 'Authorization: [redacted]'));
   process.exitCode = 1;
 });

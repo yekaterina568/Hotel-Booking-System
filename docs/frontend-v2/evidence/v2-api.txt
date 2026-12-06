@@ -1,0 +1,4 @@
+V2 isolated PostgreSQL verification, 2026-12-07
+
+PASS anonymous catalogue availability, exact CORS, hotel/room filters, safe DTO, date validation, and missing hotel
+PASS authenticated checkout, concurrent request replay, single booking and agreed total, key mismatch, and removal from availability
