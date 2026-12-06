@@ -56,6 +56,19 @@
 :focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 3px; }
 button:disabled { cursor: not-allowed; }
 
+.v2-skip {
+  position: fixed;
+  z-index: 99;
+  inset: 12px auto auto 12px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  color: white;
+  background: var(--v2-primary-dark);
+  transform: translateY(calc(-100% - 24px));
+}
+
+.v2-skip:focus { transform: none; }
+
 [data-language-slot] .language-switch,
 .language-switch {
   display: inline-flex;
