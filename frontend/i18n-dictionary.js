@@ -530,6 +530,7 @@ Guest profile already exists.|Профиль гостя уже существу�
 GUEST_PROFILE_EXISTS|Профиль гостя с этим паспортом уже существует. Войдите или попросите сотрудника стойки регистрации создать вам логин.
 A guest profile already exists for this passport. Sign in or ask reception to set up your account.|Профиль гостя с этим паспортом уже существует. Войдите или попросите сотрудника стойки регистрации создать вам логин.
 ROOM_NOT_CLEANED|Перед заселением номер должен быть убран.
+ROOM_UNAVAILABLE|Номер уже занят на эти даты.
 The room must be cleaned before check-in.|Перед заселением номер должен быть убран.
 INVALID_STAY_DATES|Выберите заезд сегодня или позже и выезд через 1–30 ночей после заезда.
 Choose today or a later arrival and a departure 1 to 30 nights after arrival.|Выберите заезд сегодня или позже и выезд через 1–30 ночей после заезда.
@@ -616,6 +617,7 @@ Booking #{id} checked out. Room {room} marked Dirty and keycards deactivated.{ex
 window.hotelProblemReasons = {
   GUEST_PROFILE_EXISTS: 'A guest profile already exists for this passport. Sign in or ask reception to set up your account.',
   ROOM_NOT_CLEANED: 'The room must be cleaned before check-in.',
+  ROOM_UNAVAILABLE: 'The room is already booked for these dates.',
   INVALID_STAY_DATES: 'Choose today or a later arrival and a departure 1 to 30 nights after arrival.',
   ROOM_RATE_UNAVAILABLE: 'The room does not have an available nightly rate.',
   BOOKING_RATE_UNCONFIRMED: 'The legacy booking rate needs to be confirmed by an administrator.',
@@ -664,7 +666,10 @@ The password cannot contain the username.|Пароль не должен сод�
 Choose a guest and room.|Укажите гостя и номер
 Choose an arrival date.|Укажите дату заезда
 The maximum stay is {nights} nights.|Максимальный срок проживания — {nights} ночей
+The room is already booked for these dates.|Номер уже занят на эти даты
 The room is already booked for these dates (booking #{id}).|Номер уже занят на эти даты (бронь #{id})
+A guest with this passport is already registered.|Гость с таким паспортом уже зарегистрирован
+The operation conflicts with a database restriction.|Операция нарушает ограничения базы данных
 Only a confirmed booking can be checked in.|Заселить можно только подтверждённую бронь
 Only a checked-in guest can be checked out.|Выселить можно только заселённого гостя
 Only a confirmed booking can be cancelled.|Отменить можно только подтверждённую бронь

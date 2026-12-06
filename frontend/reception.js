@@ -382,6 +382,7 @@
       if (lane === -1) lane = laneEnds.length;
       laneEnds[lane] = end;
       const bar = bookingStatus(reservation.state, reservation.guest, 'button');
+      bar.translate = false;
       bar.classList.add('calendar-bar');
       bar.classList.toggle('clipped-start', startDate < data.from);
       bar.classList.toggle('clipped-end', endDate > data.to);
@@ -433,11 +434,12 @@
     const body = grid.createTBody();
     for (const row of rows) {
       const tr = body.insertRow();
-      for (const value of row) {
+      row.forEach((value, index) => {
         const cell = tr.insertCell();
+        if (['Guest', 'Name', 'Hotel', 'Hotel / room'].includes(columns[index])) cell.translate = false;
         if (value instanceof Node) cell.append(value);
         else cell.textContent = value;
-      }
+      });
     }
     wrap.append(grid);
     return wrap;
