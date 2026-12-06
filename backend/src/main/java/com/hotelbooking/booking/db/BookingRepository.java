@@ -13,12 +13,19 @@ import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface BookingRepository extends JpaRepository<BookingEntity, Long> {
     /** Lock the current booking state before changing dates or status. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from BookingEntity b where b.bookingId = :id")
     Optional<BookingEntity> lockById(long id);
+
+    // Serialize requests for one guest, while remaining compatible with the foreign key lock on reservations.
+    @Query(value = "SELECT guest_id FROM guests WHERE guest_id = :id FOR NO KEY UPDATE", nativeQuery = true)
+    Long lockGuestOperations(@Param("id") Long guestId);
+
+    Optional<BookingEntity> findByGuest_GuestIdAndGuestOperationKey(Long guestId, UUID operationKey);
 
     /** Bookings of one room in the given states whose stay overlaps [from, to). */
     @Query("""
