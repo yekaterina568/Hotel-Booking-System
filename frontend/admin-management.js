@@ -66,6 +66,8 @@ async function openBookingDetails(id) {
   const loadId = ++bookingDetailRequest;
   element('bookingDialogHeading').textContent = 'Booking #' + id;
   content.hidden = true;
+  const finance = element('admin-booking-finance');
+  finance.replaceChildren();
   showFeedback(status, 'Loading booking…');
   dialog.showModal();
   try {
@@ -98,6 +100,7 @@ async function openBookingDetails(id) {
     }
     showFeedback(status);
     content.hidden = false;
+    window.hotelFinance.load(`/bookings/${id}/finance`, finance);
   } catch (error) {
     if (dialog.open && loadId === bookingDetailRequest) showFeedback(status, error.message, 'error');
   }

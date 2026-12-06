@@ -1,5 +1,6 @@
 package com.hotelbooking.booking.db;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 
 import org.hibernate.annotations.JdbcTypeCode;
@@ -59,4 +60,16 @@ public class BookingEntity {
     /** When the booking was cancelled; the refund percentage depends on it. */
     @Column(name = "cancelled_at")
     OffsetDateTime cancelledAt;
+
+    @Column(name = "agreed_nightly_rate", precision = 10, scale = 2)
+    BigDecimal agreedNightlyRate;
+
+    @Column(name = "priced_nights")
+    Integer pricedNights;
+
+    @Column(name = "agreed_total", precision = 12, scale = 2)
+    BigDecimal agreedTotal;
+
+    @Column(name = "pricing_source", length = 160)
+    String pricingSource;
 }

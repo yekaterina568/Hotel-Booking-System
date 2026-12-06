@@ -54,6 +54,7 @@ class NewFunctionsTest {
         booking.setRoom(room);
         booking.setState(BookingState.CONFIRMED);
         when(bookingRepository.lockById(3L)).thenReturn(Optional.of(booking));
+        when(bookingRepository.lockRoomCleaningState(10L)).thenReturn("CLEANED");
         when(bookingRepository.save(any(BookingEntity.class))).thenAnswer(inv -> inv.getArgument(0));
 
         BookingDto result = new BookingService(bookingRepository).checkIn(3L);

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Payments · Hotel Management</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="reception.css">
+  <script defer src="i18n-dictionary.js"></script>
+  <script defer src="i18n.js"></script>
+  <script defer src="auth.js"></script>
+  <script defer src="finance.js"></script>
+  <script defer src="payments.js"></script>
+</head>
+<body class="reception-page">
+  <main class="reception-main">
+    <header class="reception-header">
+      <h1>Payments</h1>
+      <div class="reception-actions">
+        <a class="reception-button" id="payments-home" href="index.html">Sign in</a>
+        <button class="reception-button" id="payments-logout" type="button" hidden>Sign out</button>
+      </div>
+    </header>
+    <p id="payments-access" role="status"></p>
+    <div id="payments-workspace" hidden>
+      <section class="panel panel-body">
+        <h2>Payment records</h2>
+        <form id="payments-filter" class="reception-filters">
+          <label>Booking ID <input name="bookingId" type="number" min="1" step="1"></label>
+          <label>Status <select name="state">
+            <option value="">All statuses</option>
+            <option value="PENDING">Pending</option>
+            <option value="COMPLETED">Completed</option>
+            <option value="FAILED">Failed</option>
+          </select></label>
+          <button class="reception-button" type="submit">Apply filters</button>
+          <button class="reception-button" id="payments-clear" type="reset">Clear filters</button>
+        </form>
+        <p id="payments-list-message" role="status"></p>
+        <div class="reception-table-wrap">
+          <table class="reception-table">
+            <thead><tr><th>Payment ID</th><th>Booking ID</th><th>Amount</th><th>Method</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
+            <tbody id="payments-rows"></tbody>
+          </table>
+        </div>
+        <div class="reception-actions">
+          <button class="reception-button" id="payments-previous" type="button" disabled>Previous</button>
+          <span id="payments-page"></span>
+          <button class="reception-button" id="payments-next" type="button" disabled>Next</button>
+        </div>
+      </section>
+      <section class="panel panel-body">
+        <h2>Record a payment</h2>
+        <p class="panel-desc">Staff record payments here. Any balance due can be settled after check-out.</p>
+        <form id="payment-booking" class="reception-filters">
+          <label>Booking ID <input type="number" name="bookingId" min="1" step="1" required></label>
+          <button class="reception-button" type="submit">Find booking</button>
+        </form>
+        <div id="payment-finance"></div>
+        <form id="payment-create" class="reception-filters" hidden>
+          <label>Amount <input name="amount" type="number" min="0.01" step="0.01" required></label>
+          <label>Method <select name="method"><option value="CASH">Cash</option><option value="CARD">Card</option><option value="TRANSFER">Transfer</option></select></label>
+          <button class="reception-button primary" type="submit">Record pending payment</button>
+        </form>
+        <form id="payment-rate" class="reception-filters" hidden>
+          <label>Agreed nightly rate <input name="nightlyRate" type="number" min="0" step="0.01" required></label>
+          <label>Rate source <input name="source" maxlength="140" placeholder="Reference from the booking record" required></label>
+          <button class="reception-button primary" type="submit">Confirm rate</button>
+        </form>
+        <p id="payment-message" role="status"></p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

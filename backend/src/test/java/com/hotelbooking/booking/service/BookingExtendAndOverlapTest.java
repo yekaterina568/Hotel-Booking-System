@@ -61,6 +61,13 @@ class BookingExtendAndOverlapTest {
         b.setState(state);
         b.setExpectedArrival(arrival);
         b.setExpectedDeparture(departure);
+        if (state != null) {
+            long nights = BookingDto.countNights(arrival, departure);
+            b.setAgreedNightlyRate(new BigDecimal("50.00"));
+            b.setPricedNights(Math.toIntExact(nights));
+            b.setAgreedTotal(b.getAgreedNightlyRate().multiply(BigDecimal.valueOf(nights)));
+            b.setPricingSource("TEST_FIXTURE");
+        }
         return b;
     }
 
@@ -72,6 +79,7 @@ class BookingExtendAndOverlapTest {
         when(bookingRepository.lockRoom(10L)).thenReturn(10L);
         when(bookingRepository.findOverlapping(eq(10L), anyCollection(), eq(ARRIVAL), eq(DEPARTURE)))
                 .thenReturn(List.of());
+        when(bookingRepository.findRoomRate(10L)).thenReturn(room.getPricePerNight());
         when(bookingRepository.save(any(BookingEntity.class))).thenAnswer(inv -> inv.getArgument(0));
 
         bookingService.create(request);
@@ -95,7 +103,7 @@ class BookingExtendAndOverlapTest {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> bookingService.create(second));
 
         assertEquals(409, ex.getStatusCode().value());
-        assertTrue(ex.getReason().contains("#1"));
+        assertEquals("ROOM_UNAVAILABLE", ex.getBody().getProperties().get("code"));
         verify(bookingRepository, never()).save(any());
     }
 
@@ -116,6 +124,7 @@ class BookingExtendAndOverlapTest {
     @DisplayName("72. Extension: departure moves later and the total price grows (3 -> 5 nights, 150 -> 250)")
     void extend_freeNights_updatesDepartureAndTotal() {
         BookingEntity b = booking(5L, BookingState.CHECKEDIN, ARRIVAL, DEPARTURE);
+        room.setPricePerNight(new BigDecimal("90.00"));
         OffsetDateTime newDeparture = DEPARTURE.plusDays(2);
         when(bookingRepository.lockById(5L)).thenReturn(Optional.of(b));
         when(bookingRepository.lockRoom(10L)).thenReturn(10L);

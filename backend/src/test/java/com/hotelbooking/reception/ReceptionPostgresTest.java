@@ -23,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -38,12 +39,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
         "spring.security.user.name=reception-it-admin", "spring.security.user.password=test-only",
         "hotel.auth.receptionist.username=reception-it", "hotel.auth.receptionist.password=test-only",
         "hotel.auth.guest.username=reception-it-guest", "hotel.auth.guest.password=test-only",
+        "hotel.auth.housekeeping.username=reception-it-housekeeping", "hotel.auth.housekeeping.password=test-only",
         "hotel.reporting-zone=Asia/Almaty"
 })
 class ReceptionPostgresTest {
     private static final String ADMIN = "reception-it-admin";
     private static final String RECEPTIONIST = "reception-it";
     private static final String GUEST = "reception-it-guest";
+    private static final String HOUSEKEEPING = "reception-it-housekeeping";
     private static final ZoneId HOTEL_ZONE = ZoneId.of("Asia/Almaty");
     private static final HttpClient HTTP = HttpClient.newHttpClient();
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -70,7 +73,7 @@ class ReceptionPostgresTest {
     void inventory() {
         db.execute("""
                 TRUNCATE bookings, guests, guest_accounts, rooms, hotels, booking_status_history,
-                         bookings_archive, keycards, refunds, reviews RESTART IDENTITY
+                         bookings_archive, keycards, refunds, reviews, payments RESTART IDENTITY
                 """);
         db.execute("""
                 INSERT INTO hotels (name, city) VALUES ('River Hotel', 'Almaty'), ('Mountain Hotel', 'Almaty');
@@ -193,6 +196,8 @@ class ReceptionPostgresTest {
         assertThat(find(departures, "/reservation/bookingId", overdue).get("overdue").asBoolean()).isTrue();
         var results = get("/api/reception/reservations?search=Riley%20Morgan&hotelId=2&state=CONFIRMED");
         assertThat(ids(results.get("rows"), "/bookingId")).containsExactly(upcoming);
+        assertThat(ids(get("/api/reception/reservations?search=Riley%20Morgan&hotelId=2")
+                .get("rows"), "/bookingId")).containsExactly(upcoming, due);
         assertThat(get("/api/reception/guests?search=Alex").at("/rows/0/lastName").asString()).isEqualTo("Chen");
         assertThat(get("/api/reception/guests?search=Alex").at("/rows/0/passportNum").isMissingNode()).isTrue();
     }
@@ -232,13 +237,20 @@ class ReceptionPostgresTest {
 
         var action = "/api/bookings/" + id;
         assertThat(call("POST", action + "/check-out", null, RECEPTIONIST).statusCode()).isEqualTo(409);
+        assertThat(call("POST", action + "/check-in", null, RECEPTIONIST).statusCode()).isEqualTo(409);
+        assertThat(call("PATCH", "/api/housekeeping/rooms/1", """
+                {"cleaningState":"CLEANING"}
+                """, HOUSEKEEPING).statusCode()).isEqualTo(200);
+        assertThat(call("POST", action + "/check-in", null, RECEPTIONIST).statusCode()).isEqualTo(409);
+        assertThat(call("PATCH", "/api/housekeeping/rooms/1", """
+                {"cleaningState":"CLEANED"}
+                """, HOUSEKEEPING).statusCode()).isEqualTo(200);
         assertThat(call("POST", action + "/check-in", null, RECEPTIONIST).statusCode()).isEqualTo(200);
         var extended = call("POST", action + "/extend", """
                 {"newDeparture":"%s"}
                 """.formatted(at(today.plusDays(4), 12)), RECEPTIONIST);
         assertThat(extended.statusCode()).isEqualTo(200);
         assertThat(JSON.readTree(extended.body()).get("nights").asInt()).isEqualTo(3);
-        db.update("UPDATE rooms SET cleaning_state = 'CLEANED' WHERE room_id = 1");
         db.update("INSERT INTO keycards (booking_id, card_uid) VALUES (?, 'WEEK14KEY')", id);
         assertThat(call("POST", action + "/check-out", null, RECEPTIONIST).statusCode()).isEqualTo(200);
         assertThat(get("/api/reception/reservations/" + id).get("state").asString()).isEqualTo("CHECKEDOUT");
@@ -290,6 +302,10 @@ class ReceptionPostgresTest {
         assertThat(get("/api/reception/reservations/" + id).get("roomId").asLong()).isEqualTo(1L);
 
         var booking = "/api/bookings/" + id;
+        db.update("""
+                INSERT INTO payments (booking_id, amount, payment_method, state, processed_at)
+                VALUES (?, 300, 'CASH', 'COMPLETED', now())
+                """, id);
         assertThat(call("POST", booking + "/cancel", null, RECEPTIONIST).statusCode()).isEqualTo(200);
         assertThat(get("/api/reception/reservations/" + id).get("cancelledAt").isNull()).isFalse();
         var quote = get(booking + "/refund/quote");
@@ -332,10 +348,16 @@ class ReceptionPostgresTest {
     }
 
     private long stay(long room, String state, OffsetDateTime arrival, OffsetDateTime departure) {
+        long nights = Math.max(1, ChronoUnit.DAYS.between(
+                arrival.toLocalDate(), departure.toLocalDate()));
         return db.queryForObject("""
-                INSERT INTO bookings (guest_id, room_id, state, expected_arrival, expected_departure)
-                VALUES (1, ?, CAST(? AS booking_state_enum), ?, ?) RETURNING booking_id
-                """, Long.class, room, state, arrival, departure);
+                INSERT INTO bookings (guest_id, room_id, state, expected_arrival, expected_departure,
+                                      agreed_nightly_rate, priced_nights, agreed_total, pricing_source)
+                SELECT 1, room_id, CAST(? AS booking_state_enum), ?, ?, price_per_night, ?,
+                       price_per_night * ?, 'TEST_FIXTURE'
+                FROM rooms WHERE room_id = ?
+                RETURNING booking_id
+                """, Long.class, state, arrival, departure, nights, nights, room);
     }
 
     private long create(long room, long guest, OffsetDateTime from, OffsetDateTime to) throws Exception {

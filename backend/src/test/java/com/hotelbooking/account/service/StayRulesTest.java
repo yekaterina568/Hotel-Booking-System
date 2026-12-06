@@ -4,6 +4,7 @@ import com.hotelbooking.account.model.CancellationPreview;
 import com.hotelbooking.account.model.StayStage;
 import com.hotelbooking.booking.db.BookingEntity;
 import com.hotelbooking.booking.model.BookingState;
+import com.hotelbooking.refund.service.RefundPolicy;
 import com.hotelbooking.room.db.RoomEntity;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -31,6 +32,7 @@ class StayRulesTest {
         b.setRoom(room);
         b.setExpectedArrival(ARRIVAL);
         b.setExpectedDeparture(ARRIVAL.plusDays(3));
+        b.setAgreedTotal(new BigDecimal("150.00"));
         b.setState(state);
         return b;
     }
@@ -71,9 +73,10 @@ class StayRulesTest {
     void preview_followsRefundPolicy() {
         BookingEntity b = booking(BookingState.CONFIRMED);
 
-        CancellationPreview early = StayRules.preview(b, ARRIVAL.minusDays(10));
-        CancellationPreview middle = StayRules.preview(b, ARRIVAL.minusDays(4));
-        CancellationPreview late = StayRules.preview(b, ARRIVAL.minusDays(1));
+        var paid = new BigDecimal("150.00");
+        CancellationPreview early = StayRules.preview(RefundPolicy.quote(b, ARRIVAL.minusDays(10), paid, BigDecimal.ZERO));
+        CancellationPreview middle = StayRules.preview(RefundPolicy.quote(b, ARRIVAL.minusDays(4), paid, BigDecimal.ZERO));
+        CancellationPreview late = StayRules.preview(RefundPolicy.quote(b, ARRIVAL.minusDays(1), paid, BigDecimal.ZERO));
 
         assertEquals(new BigDecimal("150.00"), early.bookingTotal());
         assertEquals(100, early.refundPercent());
@@ -83,7 +86,7 @@ class StayRulesTest {
         assertEquals(new BigDecimal("75.00"), middle.refundAmount());
         assertEquals(0, late.refundPercent());
         assertEquals(new BigDecimal("0.00"), late.refundAmount());
-        assertTrue(late.rule().contains("возврата нет"));
+        assertEquals("REFUND_POLICY_EXPIRED", late.rule());
     }
 
     @Test

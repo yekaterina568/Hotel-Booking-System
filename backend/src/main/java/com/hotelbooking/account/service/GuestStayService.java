@@ -11,12 +11,13 @@ import com.hotelbooking.account.model.MyReviewRequest;
 import com.hotelbooking.account.model.StayStage;
 import com.hotelbooking.booking.db.BookingEntity;
 import com.hotelbooking.booking.model.BookingDto;
+import com.hotelbooking.booking.model.PricingStatus;
 import com.hotelbooking.booking.service.BookingService;
 import com.hotelbooking.guest.db.GuestEntity;
 import com.hotelbooking.hotel.db.HotelEntity;
 import com.hotelbooking.hotel.db.HotelRepository;
 import com.hotelbooking.refund.model.RefundDto;
-import com.hotelbooking.refund.service.RefundPolicy;
+import com.hotelbooking.refund.service.RefundPolicyService;
 import com.hotelbooking.review.db.ReviewEntity;
 import com.hotelbooking.review.db.ReviewRepository;
 import com.hotelbooking.review.model.ReviewStatus;
@@ -25,6 +26,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -59,17 +61,19 @@ public class GuestStayService {
     private final HotelRepository hotels;
     private final ReviewRepository reviews;
     private final BookingService bookingService;
+    private final RefundPolicyService refundPolicy;
     private Clock clock = Clock.systemDefaultZone();
 
     public GuestStayService(GuestAccountService accounts, GuestStayRepository stays,
                             BookingHistoryRepository history, HotelRepository hotels,
-                            ReviewRepository reviews, BookingService bookingService) {
+                            ReviewRepository reviews, BookingService bookingService, RefundPolicyService refundPolicy) {
         this.accounts = accounts;
         this.stays = stays;
         this.history = history;
         this.hotels = hotels;
         this.reviews = reviews;
         this.bookingService = bookingService;
+        this.refundPolicy = refundPolicy;
     }
 
     /** Tests set a fixed time. */
@@ -126,6 +130,7 @@ public class GuestStayService {
         };
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public MyBookingDetails booking(String username, Long bookingId) {
         Long guestId = currentGuestId(username);
         BookingEntity booking = owned(bookingId, guestId);
@@ -133,7 +138,7 @@ public class GuestStayService {
         List<RefundDto> refunds = stays.findRefunds(bookingId, guestId).stream().map(RefundDto::fromEntity).toList();
         return new MyBookingDetails(view, history.findByBooking(bookingId), refunds,
                 stays.hasActiveKeycard(bookingId),
-                view.canCancel() ? StayRules.preview(booking, now()) : null);
+                view.canCancel() ? StayRules.preview(refundPolicy.quote(booking, now())) : null);
     }
 
     /**
@@ -143,7 +148,8 @@ public class GuestStayService {
     @Transactional
     public CancellationResult cancel(String username, Long bookingId) {
         Long guestId = currentGuestId(username);
-        BookingEntity booking = owned(bookingId, guestId);
+        BookingEntity booking = stays.lockOwned(bookingId, guestId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Бронь не найдена"));
         if (!StayRules.canCancel(booking, now())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, StayRules.whyNotCancellable(booking));
         }
@@ -151,7 +157,7 @@ public class GuestStayService {
         BookingEntity cancelled = owned(bookingId, guestId);
         log.info("Guest id={} cancelled booking id={} in the personal account", guestId, bookingId);
         return new CancellationResult(toMyBookings(List.of(cancelled), guestId).getFirst(),
-                RefundPolicy.quote(cancelled, now()));
+                refundPolicy.quote(cancelled, now()));
     }
 
     public List<MyReview> reviews(String username) {
@@ -240,14 +246,15 @@ public class GuestStayService {
                 StayRules.stage(booking),
                 booking.getExpectedArrival(),
                 booking.getExpectedDeparture(),
-                BookingDto.countNights(booking.getExpectedArrival(), booking.getExpectedDeparture()),
-                RefundPolicy.bookingTotal(booking),
+                BookingDto.nightsFor(booking),
+                booking.getAgreedTotal(),
                 hotelView,
-                new MyBooking.Room(room.getRoomId(), room.getRoomNumber(), room.getRoomType(), room.getPricePerNight()),
+                new MyBooking.Room(room.getRoomId(), room.getRoomNumber(), room.getRoomType(), booking.getAgreedNightlyRate()),
                 booking.getCreatedAt(),
                 booking.getCheckedOutAt(),
                 booking.getCancelledAt(),
                 StayRules.canCancel(booking, now),
-                StayRules.canReview(booking, reviewed.contains(booking.getBookingId())));
+                StayRules.canReview(booking, reviewed.contains(booking.getBookingId())),
+                PricingStatus.fromTotal(booking.getAgreedTotal()));
     }
 }

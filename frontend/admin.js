@@ -1,8 +1,6 @@
-const ADMIN_API = 'http://localhost:8080/api/admin';
+const ADMIN_API = API_BASE_URL + '/admin';
 const reviewStatuses = { PENDING: 'Pending', PUBLISHED: 'Published', HIDDEN: 'Hidden' };
-const dateFormat = new Intl.DateTimeFormat('en', { dateStyle: 'medium' });
-const dateTimeFormat = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' });
-const moneyFormat = new Intl.NumberFormat('en', { style: 'currency', currency: 'USD' });
+let reportingZone = 'Asia/Almaty';
 const element = id => document.getElementById(id);
 
 function displayValue(value) {
@@ -14,18 +12,15 @@ function displayId(id) {
 }
 
 function displayDateTime(value) {
-  return value ? dateTimeFormat.format(new Date(value)) : '—';
+  return hotelI18n.date(value, { dateStyle: 'medium', timeStyle: 'short', timeZone: reportingZone });
 }
 
 function displayAmount(amount) {
-  return amount == null ? '—' : moneyFormat.format(amount);
+  return hotelI18n.money(amount);
 }
 
 function displayStatus(status) {
-  if (status == null) return '—';
-  if (status === 'CHECKEDIN') return 'Checked in';
-  if (status === 'CHECKEDOUT') return 'Checked out';
-  return status.charAt(0) + status.slice(1).toLowerCase();
+  return hotelI18n.status(status);
 }
 
 function displayActive(active) {
@@ -159,7 +154,7 @@ async function request(path, { method = 'GET', body, raw = false } = {}, accessC
   const message = {
     401: 'The username or password is incorrect.',
     403: 'This account does not have access to administration.'
-  }[response.status] ?? problem?.detail ?? problem?.message ?? `Request failed (${response.status}). Try again.`;
+  }[response.status] ?? hotelI18n.error(problem, response.status, `Request failed (${response.status}). Try again.`);
   throw Object.assign(new Error(message), { status: response.status });
 }
 
@@ -247,6 +242,7 @@ signInForm.addEventListener('submit', async event => {
     const candidate = { username: usernameInput.value.trim(), password: passwordInput.value };
     await hotelAuth.authenticate(candidate.username, candidate.password);
     hotels = await request('/hotels', {}, candidate);
+    await loadReportingZone();
     credentials = candidate;
     hotelAuth.setCredentials(candidate);
     signInForm.reset();
@@ -254,6 +250,7 @@ signInForm.addEventListener('submit', async event => {
     render();
     showSection(true);
   } catch (error) {
+    if (!credentials) hotelAuth.clearCredentials();
     showFeedback(signInFeedback, error.message, 'error');
     usernameInput.focus();
   } finally {
@@ -356,24 +353,27 @@ function addRow(rows) {
   return row;
 }
 
-function addCell(row, value, { className = '', label } = {}) {
+function addCell(row, value, { className = '', label, contentIsData = false } = {}) {
   const cell = row.insertCell();
   cell.setAttribute('role', 'cell');
   cell.className = className;
   if (label) cell.dataset.label = label;
+  if (contentIsData) cell.translate = false;
   if (value instanceof Node) cell.append(value);
   else cell.textContent = value;
   return cell;
 }
 
-function addTitleCell(row, title, subtitle) {
+function addTitleCell(row, title, subtitle, subtitleIsData = false) {
   const heading = document.createElement('strong');
   heading.textContent = title;
+  heading.translate = false;
   const cell = addCell(row, heading);
   if (subtitle) {
     const detail = document.createElement('p');
     detail.className = 'record-subtitle';
     detail.textContent = subtitle;
+    detail.translate = !subtitleIsData;
     cell.append(detail);
   }
 }
@@ -491,7 +491,11 @@ function renderOperationRecords() {
   operationRows.replaceChildren();
   shown.forEach(({ record, values }) => {
     const row = addRow(operationRows);
-    values.forEach((value, index) => addCell(row, value, { label: table.columns[index][0] }));
+    values.forEach((value, index) => {
+      const label = table.columns[index][0];
+      const contentIsData = ['Guest name', 'Hotel', 'Passport', 'Phone', 'Reason'].includes(label);
+      addCell(row, value, { label, contentIsData });
+    });
     if (table.actions) {
       const cell = addCell(row, '', { className: 'operation-actions', label: 'Actions' });
       table.actions(cell, record);
@@ -558,8 +562,8 @@ function renderHotels() {
   visible.forEach(hotel => {
     const row = addRow(rows);
     addTitleCell(row, hotel.name, hotel.defaultHotel ? 'Default hotel' : '');
-    addCell(row, hotel.city, { label: 'City' });
-    addCell(row, hotel.address || '—', { label: 'Address' });
+    addCell(row, hotel.city, { label: 'City', contentIsData: true });
+    addCell(row, hotel.address || '—', { label: 'Address', contentIsData: true });
     addCell(row, reviewCounts.get(hotel.hotelId) ?? 0, { label: 'Reviews' });
     const actions = document.createElement('div');
     actions.className = 'row-actions';
@@ -617,11 +621,11 @@ function renderReviews() {
   rows.replaceChildren();
   visible.forEach(review => {
     const row = addRow(rows);
-    addTitleCell(row, review.authorName, review.comment);
+    addTitleCell(row, review.authorName, review.comment, true);
     addCell(row, hotelNames.get(review.hotelId) ?? `#${review.hotelId}`, { label: 'Hotel' });
     addCell(row, `${review.rating} / 5`, { label: 'Rating', className: 'rating-cell' });
     addCell(row, reviewStatusControl(review), { label: 'Status' });
-    addCell(row, dateFormat.format(new Date(review.createdAt)), { label: 'Date', className: 'date-cell' });
+    addCell(row, hotelI18n.date(review.createdAt, { dateStyle: 'medium', timeZone: reportingZone }), { label: 'Date', className: 'date-cell' });
     addCell(row, makeButton('Delete', 'btn-danger', () => openDelete('review', review)), { className: 'review-actions' });
   });
   if (!visible.length) {
@@ -632,7 +636,11 @@ function renderReviews() {
 
 function setHotelOptions(select, placeholder, selected) {
   select.replaceChildren(new Option(placeholder, ''));
-  hotels.forEach(hotel => select.add(new Option(hotel.name, String(hotel.hotelId))));
+  hotels.forEach(hotel => {
+    const option = new Option(hotel.name, String(hotel.hotelId));
+    option.translate = false;
+    select.add(option);
+  });
   select.value = hotels.some(hotel => String(hotel.hotelId) === selected)
     ? selected : '';
 }
@@ -774,6 +782,11 @@ handleDialogSubmit(deleteForm, async () => {
 
 window.addEventListener('hotel-auth-required', () => clearSession('Sign in again to continue.'));
 
+async function loadReportingZone() {
+  try { reportingZone = (await hotelAuth.request('/reception/metadata')).zone; }
+  catch { /* The dashboard can supply the reporting zone when available. */ }
+}
+
 async function restoreSession() {
   if (!credentials) {
     showSignedIn(false);
@@ -781,6 +794,7 @@ async function restoreSession() {
   }
   try {
     hotels = await request('/hotels');
+    await loadReportingZone();
     showSignedIn(true);
     render();
     showSection();

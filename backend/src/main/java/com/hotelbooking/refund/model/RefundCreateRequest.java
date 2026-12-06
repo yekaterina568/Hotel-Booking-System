@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 
 public record RefundCreateRequest(
         @NotNull @Valid BookingReference booking,
-        @NotNull @DecimalMin("0.01") @Digits(integer = 8, fraction = 2) BigDecimal amount,
+        @NotNull @DecimalMin("0.01") @Digits(integer = 10, fraction = 2) BigDecimal amount,
         @Size(max = 1000) String refundReason
 ) {
     public record BookingReference(@NotNull @Positive Long bookingId) {}

@@ -5,7 +5,6 @@ import com.hotelbooking.refund.db.RefundRepository;
 import com.hotelbooking.refund.model.RefundDto;
 import com.hotelbooking.refund.model.RefundState;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
@@ -23,10 +22,11 @@ import java.util.List;
 public class RefundService {
 
     private final RefundRepository refundRepository;
-    private RefundPolicyService refundPolicyService;
+    private final RefundPolicyService refundPolicyService;
 
-    public RefundService(RefundRepository refundRepository) {
+    public RefundService(RefundRepository refundRepository, RefundPolicyService refundPolicyService) {
         this.refundRepository = refundRepository;
+        this.refundPolicyService = refundPolicyService;
     }
 
     @Cacheable("refunds")
@@ -49,15 +49,6 @@ public class RefundService {
                         HttpStatus.NOT_FOUND, "Refund not found: " + id));
     }
 
-    /**
-     * Set by Spring. Unit tests that create the service with {@code new RefundService(repository)}
-     * work without it; then only the basic checks below run.
-     */
-    @Autowired(required = false)
-    void setRefundPolicyService(RefundPolicyService refundPolicyService) {
-        this.refundPolicyService = refundPolicyService;
-    }
-
     /** Refund entered by hand. The amount must be positive and not more than the cancellation rules allow. */
     @Transactional
     @CacheEvict(value = "refunds", allEntries = true)
@@ -68,9 +59,7 @@ public class RefundService {
         if (refund.getAmount() == null || refund.getAmount().signum() <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Сумма возврата должна быть больше нуля");
         }
-        if (refundPolicyService != null) {
-            refundPolicyService.validateManualRefund(refund);
-        }
+        refundPolicyService.validateManualRefund(refund);
         if (refund.getState() == null) {
             refund.setState(RefundState.PENDING);
         }
@@ -84,10 +73,10 @@ public class RefundService {
 
     @CacheEvict(value = "refunds", allEntries = true)
     public void delete(Long id) {
-        if (!refundRepository.existsById(id)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Refund not found: " + id);
-        }
-        refundRepository.deleteById(id);
-        log.info("Deleted refund id={}", id);
+        refundPolicyService.changeState(id, RefundState.FAILED);
+    }
+
+    public RefundDto changeState(Long id, RefundState state) {
+        return refundPolicyService.changeState(id, state);
     }
 }

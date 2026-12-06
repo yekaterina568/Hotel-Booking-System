@@ -16,25 +16,37 @@ public record BookingDto(
         BigDecimal totalPrice,
         BookingState state,
         OffsetDateTime createdAt,
-        OffsetDateTime checkedOutAt
+        OffsetDateTime checkedOutAt,
+        PricingStatus priceStatus,
+        BigDecimal agreedNightlyRate
 ) {
-    public static BookingDto fromEntity(BookingEntity booking) {
-        Long nights = countNights(booking.getExpectedArrival(), booking.getExpectedDeparture());
-        BigDecimal price = booking.getRoom() == null ? null : booking.getRoom().getPricePerNight();
-        BigDecimal total = (price == null || nights == null) ? null : price.multiply(BigDecimal.valueOf(nights));
+    public BookingDto(Long bookingId, Long guestId, Long roomId, OffsetDateTime expectedArrival,
+                      OffsetDateTime expectedDeparture, Long nights, BigDecimal totalPrice,
+                      BookingState state, OffsetDateTime createdAt, OffsetDateTime checkedOutAt) {
+        this(bookingId, guestId, roomId, expectedArrival, expectedDeparture, nights, totalPrice, state,
+                createdAt, checkedOutAt, PricingStatus.fromTotal(totalPrice), null);
+    }
 
+    public static BookingDto fromEntity(BookingEntity booking) {
         return new BookingDto(
                 booking.getBookingId(),
                 booking.getGuest() == null ? null : booking.getGuest().getGuestId(),
                 booking.getRoom() == null ? null : booking.getRoom().getRoomId(),
                 booking.getExpectedArrival(),
                 booking.getExpectedDeparture(),
-                nights,
-                total,
+                nightsFor(booking),
+                booking.getAgreedTotal(),
                 booking.getState(),
                 booking.getCreatedAt(),
-                booking.getCheckedOutAt()
+                booking.getCheckedOutAt(),
+                PricingStatus.fromTotal(booking.getAgreedTotal()),
+                booking.getAgreedNightlyRate()
         );
+    }
+
+    public static Long nightsFor(BookingEntity booking) {
+        if (booking.getPricedNights() != null) return booking.getPricedNights().longValue();
+        return countNights(booking.getExpectedArrival(), booking.getExpectedDeparture());
     }
 
     /** Number of nights between arrival and departure dates; a stay shorter than a day counts as one night. */

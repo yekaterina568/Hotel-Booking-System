@@ -4,7 +4,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 
 const front = process.env.WEEK14_FRONTEND_URL || 'http://127.0.0.1:3000';
-const api = 'http://localhost:8080/api';
+const api = process.env.WEEK14_API_URL || 'http://localhost:8080/api';
 const evidence = process.env.WEEK14_EVIDENCE_DIR || path.resolve(__dirname, '../../docs/week14/evidence');
 const staff = [process.env.HOTEL_RECEPTIONIST_USERNAME, process.env.HOTEL_RECEPTIONIST_PASSWORD];
 const admin = [process.env.HOTEL_AUTH_USERNAME, process.env.HOTEL_AUTH_PASSWORD];
@@ -13,14 +13,21 @@ const desktop = { viewport: { width: 1440, height: 1000 }, locale: 'en-GB', time
 const authorization = ([username, password]) => 'Basic ' + Buffer.from(username + ':' + password).toString('base64');
 const dayAfter = (day, offset) => new Date(Date.parse(day + 'T00:00:00Z') + offset * 86400000).toISOString().slice(0, 10);
 
+async function newContext(browser, options) {
+  const context = await browser.newContext(options);
+  await context.addInitScript(url => { window.HOTEL_API_BASE_URL = url; }, api);
+  return context;
+}
+
 async function waitText(locator, text) {
   await locator.filter({ hasText: text }).waitFor();
 }
 
 async function signIn(page, credentials) {
-  await page.getByLabel('Username', { exact: true }).fill(credentials[0]);
-  await page.getByLabel('Password', { exact: true }).fill(credentials[1]);
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  const form = page.locator('#reception-login, #signInForm');
+  await form.getByLabel('Username', { exact: true }).fill(credentials[0]);
+  await form.getByLabel('Password', { exact: true }).fill(credentials[1]);
+  await form.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 
 function nav(page, label) {
@@ -57,7 +64,7 @@ async function main() {
   };
 
   try {
-    const context = await browser.newContext(desktop);
+    const context = await newContext(browser, desktop);
     const page = track(await context.newPage());
     const metadata = await (await page.request.get(api + '/reception/metadata', {
       headers: { Authorization: authorization(staff) }
@@ -116,7 +123,7 @@ async function main() {
     await page.getByRole('button', { name: /Alex Morgan.*Checked in/ }).click();
     const detail = page.locator('#reservation-detail');
     await detail.getByText('Alex Morgan', { exact: true }).waitFor();
-    await detail.getByText('Room total', { exact: true }).waitFor();
+    await detail.getByText('Agreed booking total', { exact: true }).waitFor();
     assert.equal(await detail.getByRole('button', { name: 'Check in', exact: true }).count(), 0);
     await screenshot(page, 'reservation-details.png');
     await detail.getByRole('button', { name: 'Close reservation details' }).click();
@@ -168,7 +175,13 @@ async function main() {
     await page.locator('.calendar-row').filter({ hasText: 'Room 304' })
       .getByRole('button', { name: /^Book.*room 304,/ }).first().click();
     await create.getByRole('option', { name: /304/ }).waitFor({ state: 'attached' });
+    const guestSearch = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return response.ok() && url.pathname === '/api/reception/guests' &&
+        url.searchParams.get('search') === 'Avery Reed';
+    });
     await create.getByLabel('Find guest').fill('Avery Reed');
+    await guestSearch;
     await create.getByRole('option', { name: /Avery Reed/ }).waitFor({ state: 'attached' });
     await create.getByLabel('Select guest').selectOption({ label: await create.getByRole('option', { name: /Avery Reed/ }).innerText() });
     const roomId = Number(await create.getByLabel('Available room').inputValue());
@@ -181,7 +194,7 @@ async function main() {
     const rejected = page.waitForResponse(response => response.url() === api + '/bookings' && response.status() === 409);
     await create.getByRole('button', { name: 'Create reservation' }).click();
     await rejected;
-    await waitText(page.locator('#create-reservation-message'), /занят/);
+    await waitText(page.locator('#create-reservation-message'), /занят|already booked|unavailable|overlap/i);
     await create.getByRole('button', { name: 'Close', exact: true }).click();
     console.log('PASS A competing database-backed booking returned HTTP 409 in the calendar form.');
 
@@ -191,6 +204,20 @@ async function main() {
     await screenshot(page, 'overview.png');
     await nav(page, 'Arrivals').click();
     const arrival = page.getByRole('row').filter({ hasText: 'Taylor Example' });
+    // The Week 14 fixture intentionally starts room 303 in CLEANING.
+    // Clear it through the housekeeping API before trying the normal check-in flow.
+    const roomForCleanup = await page.request.get(api + '/housekeeping/rooms?' +
+      new URLSearchParams({ hotelId: String(riverside.hotelId), state: 'CLEANING' }), {
+        headers: { Authorization: authorization(admin) }
+      });
+    assert.equal(roomForCleanup.status(), 200);
+    const cleanup = (await roomForCleanup.json()).find(room => room.roomNumber === 303);
+    assert.ok(cleanup);
+    const cleaned = await page.request.patch(api + '/housekeeping/rooms/' + cleanup.roomId, {
+      headers: { Authorization: authorization(admin) }, data: { cleaningState: 'CLEANED' }
+    });
+    assert.equal(cleaned.status(), 200);
+    await page.reload();
     await arrival.getByRole('button', { name: 'Check in', exact: true }).click();
     await detail.locator('#confirm-action').click();
     await waitText(page.locator('#reception-notice'), 'Guest checked in.');
@@ -250,7 +277,7 @@ async function main() {
     assert.equal(await page.locator('#reception-admin-link').isVisible(), true);
     console.log('PASS Administrator can open the calendar, and the existing Dashboard and Reports load.');
 
-    const mobile = track(await (await browser.newContext({ ...desktop, viewport: { width: 390, height: 844 },
+    const mobile = track(await (await newContext(browser, { ...desktop, viewport: { width: 390, height: 844 },
       isMobile: true, hasTouch: true, deviceScaleFactor: 1 })).newPage());
     await mobile.goto(front + '/reception.html');
     await signIn(mobile, staff);

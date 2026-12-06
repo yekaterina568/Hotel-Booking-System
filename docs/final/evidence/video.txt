@@ -1,0 +1,7 @@
+BIS final backup screencast
+Location: ~/Documents/Hotel Booking System BIS Demo/Hotel Booking System - BIS Final Demo.mp4
+codec_name=h264
+width=1280
+height=854
+duration=128.360000
+Silent screen recording of the local browser and PostgreSQL-backed scenarios using synthetic data.

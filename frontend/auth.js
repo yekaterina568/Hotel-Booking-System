@@ -1,5 +1,8 @@
-const API_BASE_URL = 'http://localhost:8080/api';
+const API_BASE_URL = window.HOTEL_API_BASE_URL || 'http://localhost:8080/api';
 const credentialsKey = 'hotelApiCredentials';
+const pagesByRole = {
+  ADMIN: 'admin.html', RECEPTIONIST: 'reception.html', GUEST: 'guest.html', HOUSEKEEPING: 'housekeeping.html'
+};
 
 function getCredentials() {
   try {
@@ -25,182 +28,162 @@ function authorizationHeader(credentials) {
 
 async function authenticatedFetch(url, options = {}, credentials = getCredentials()) {
   if (!credentials) throw new Error('Sign in to continue.');
-
   const headers = new Headers(options.headers);
   headers.set('Authorization', authorizationHeader(credentials));
   const response = await fetch(url, { ...options, headers });
-  if (response.status === 401) {
+  if (response.status === 401 && credentials.username === getCredentials()?.username) {
     clearCredentials();
     window.dispatchEvent(new Event('hotel-auth-required'));
   }
   return response;
 }
 
-async function authenticate(username, password) {
-  const credentials = { username: username.trim(), password };
-  const check = path => authenticatedFetch(`${API_BASE_URL}${path}`, {
-    signal: AbortSignal.timeout(10000)
-  }, credentials);
-  let response = await check('/auth/check');
-  if (response.status === 404) {
-    // Older running backend builds may not expose the lightweight auth-check endpoint yet.
-    response = await check('/rooms');
-    if (response.status === 401) throw new Error('The username or password is incorrect.');
-    if (response.status >= 500) {
-      // The authenticated request reached the API, but room data may be unavailable.
-      setCredentials(credentials);
-      return credentials;
-    }
+async function request(path, { method = 'GET', body, anonymous = false, signal } = {}) {
+  const options = { method, signal: signal || AbortSignal.timeout(15000) };
+  if (body !== undefined) {
+    options.headers = { 'Content-Type': 'application/json' };
+    options.body = JSON.stringify(body);
   }
-  if (response.status === 401) throw new Error('The username or password is incorrect.');
-  if (!response.ok) throw new Error(`Could not verify credentials (HTTP ${response.status}).`);
-  setCredentials(credentials);
-  return credentials;
+  const url = API_BASE_URL + path;
+  const response = await (anonymous ? fetch(url, options) : authenticatedFetch(url, options));
+  const result = response.status === 204 ? null : await response.json().catch(() => null);
+  if (!response.ok) {
+    throw Object.assign(new Error(hotelI18n.error(result, response.status)), { status: response.status });
+  }
+  return result;
 }
 
 async function getAccount(credentials) {
   const response = await authenticatedFetch(`${API_BASE_URL}/auth/me`, {
     signal: AbortSignal.timeout(10000)
   }, credentials);
+  if (response.status === 401) throw new Error('The username or password is incorrect.');
   if (!response.ok) throw new Error('Could not verify your account.');
   return response.json();
 }
 
+async function authenticate(username, password) {
+  const credentials = { username: username.trim(), password };
+  await getAccount(credentials);
+  setCredentials(credentials);
+  return credentials;
+}
+
+function role(account) {
+  return Object.keys(pagesByRole).find(role => account.roles.includes(role));
+}
+
+function redirect(account) {
+  const page = pagesByRole[role(account)];
+  if (!page) throw new Error('This account has no assigned workspace.');
+  location.replace(page);
+}
+
+function logout() {
+  clearCredentials();
+  location.replace('index.html');
+}
+
 window.hotelAuth = {
-  getCredentials,
-  setCredentials,
-  clearCredentials,
-  fetch: authenticatedFetch,
-  authenticate,
-  getAccount
+  getCredentials, setCredentials, clearCredentials, fetch: authenticatedFetch,
+  request, authenticate, getAccount, role, redirect, logout
 };
-
-// Профили операторов (имя и должность) — дизайн экрана входа от Аружан.
-// Пароль здесь НЕ хранится: вход всегда проверяется бэкендом через HTTP Basic.
-const operatorProfilesKey = 'pms_operator_profiles';
-
-function getOperatorProfiles() {
-  try {
-    return JSON.parse(localStorage.getItem(operatorProfilesKey)) || {};
-  } catch {
-    return {};
-  }
-}
-
-function saveOperatorProfile(profile) {
-  const profiles = getOperatorProfiles();
-  profiles[profile.username.toLowerCase()] = profile;
-  try {
-    localStorage.setItem(operatorProfilesKey, JSON.stringify(profiles));
-  } catch {
-    // localStorage может быть недоступен — профиль просто не запомнится
-  }
-}
 
 const authScreen = document.getElementById('authScreen');
 if (authScreen) {
   const appLayout = document.getElementById('appLayout');
   const authMsg = document.getElementById('authMsg');
-  const loginForm = document.getElementById('operatorLoginForm');
-  const registerForm = document.getElementById('operatorRegisterForm');
-  const loginTab = document.getElementById('tabLoginBtn');
-  const registerTab = document.getElementById('tabRegisterBtn');
+  const forms = [...document.querySelectorAll('[data-auth-form]')];
+  const tabs = [...document.querySelectorAll('[data-auth-tab]')];
+  const displayNameKey = 'hotelStaffDisplayNames';
 
-  function setAuthMessage(text, kind = 'error') {
-    authMsg.textContent = text;
-    authMsg.className = text ? `msg ${kind}` : '';
+  function setAuthMessage(message = '', kind = 'error') {
+    authMsg.textContent = message;
+    authMsg.className = message ? `msg ${kind}` : '';
   }
 
-  function showOperator(username) {
-    const profile = getOperatorProfiles()[username.toLowerCase()];
-    document.getElementById('currentOperatorName').textContent = profile?.fullName || username;
-    document.getElementById('currentOperatorRole').textContent = profile?.role || 'Front-Desk Operator';
+  function showWorkspace(account) {
+    authScreen.hidden = true;
+    appLayout.hidden = false;
+    const names = getDisplayNames();
+    const username = account.username.toLowerCase();
+    document.getElementById('currentOperatorName').textContent = names[username] || account.username;
+    document.getElementById('currentOperatorRole').textContent = hotelI18n.status(role(account));
+    window.dispatchEvent(new Event('hotel-authenticated'));
   }
 
-  function showFrontDeskLogin(message = '') {
+  function showLogin(message = '') {
     authScreen.hidden = false;
     appLayout.hidden = true;
     setAuthMessage(message);
   }
 
-  function showFrontDeskApp() {
-    authScreen.hidden = true;
-    appLayout.hidden = false;
-    const credentials = getCredentials();
-    if (credentials) showOperator(credentials.username);
+  function selectTab(name) {
+    tabs.forEach(tab => {
+      const active = tab.dataset.authTab === name;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-pressed', String(active));
+    });
+    forms.forEach(form => { form.hidden = form.dataset.authForm !== name; });
+    setAuthMessage();
   }
 
-  function showAuthTab(register) {
-    loginTab.classList.toggle('active', !register);
-    registerTab.classList.toggle('active', register);
-    loginForm.style.display = register ? 'none' : 'flex';
-    registerForm.style.display = register ? 'flex' : 'none';
-    setAuthMessage('');
+  function getDisplayNames() {
+    try { return JSON.parse(localStorage.getItem(displayNameKey)) || {}; }
+    catch { return {}; }
   }
 
-  async function enterWorkspace(credentials, profile) {
+  function saveDisplayName(account, fullName) {
+    const names = getDisplayNames();
+    names[account.username.toLowerCase()] = fullName.trim();
+    try { localStorage.setItem(displayNameKey, JSON.stringify(names)); }
+    catch { /* The display name is a browser preference. */ }
+  }
+
+  async function signIn(fields, staffProfile) {
+    const credentials = await authenticate(fields.username, fields.password);
     const account = await getAccount(credentials);
-    if (account.roles.includes('ADMIN')) {
-      if (profile) saveOperatorProfile({ ...profile, username: credentials.username });
-      showFrontDeskApp();
-      window.dispatchEvent(new Event('hotel-authenticated'));
-    } else if (account.roles.includes('RECEPTIONIST')) {
-      location.replace('reception.html');
-    } else {
+    if (staffProfile && !['ADMIN', 'RECEPTIONIST', 'HOUSEKEEPING'].includes(role(account))) {
       clearCredentials();
-      showFrontDeskLogin('This account does not have access to the Front Desk.');
+      throw new Error('Use a staff account to set a staff display name.');
     }
+    if (staffProfile) saveDisplayName(account, fields.fullName);
+    redirect(account);
   }
 
-  async function signIn(form, username, password, profile) {
-    const submit = form.querySelector('button[type="submit"]');
-    const label = submit.textContent;
+  tabs.forEach(tab => tab.addEventListener('click', () => selectTab(tab.dataset.authTab)));
+  forms.forEach(form => form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const submit = form.querySelector('[type="submit"]');
+    if (submit.disabled) return;
+    const fields = Object.fromEntries(new FormData(form));
+    const registration = form.dataset.authForm === 'guest';
+    const staffProfile = form.dataset.authForm === 'staff';
     submit.disabled = true;
-    submit.textContent = 'Signing in…';
-    setAuthMessage('');
-
+    setAuthMessage();
     try {
-      const credentials = await authenticate(username, password);
-      form.reset();
-      await enterWorkspace(credentials, profile);
-    } catch (error) {
-      setAuthMessage(error.message || 'Could not sign in.');
+      if (registration) {
+        await request('/account/register', { method: 'POST', anonymous: true, body: fields });
+        form.reset();
+        selectTab('login');
+        document.getElementById('loginUsername').value = fields.username;
+        document.getElementById('loginPassword').focus();
+        setAuthMessage('Your guest account is ready. Sign in to continue.', 'success');
+      } else {
+        await signIn(fields, staffProfile);
+        form.reset();
+      }
+    } catch (failure) {
+      setAuthMessage(failure.message || 'Could not sign in.');
     } finally {
       submit.disabled = false;
-      submit.textContent = label;
     }
-  }
+  }));
 
-  loginTab.addEventListener('click', () => showAuthTab(false));
-  registerTab.addEventListener('click', () => showAuthTab(true));
-
-  loginForm.addEventListener('submit', event => {
-    event.preventDefault();
-    signIn(loginForm,
-      document.getElementById('loginUsername').value,
-      document.getElementById('loginPassword').value);
-  });
-
-  registerForm.addEventListener('submit', event => {
-    event.preventDefault();
-    const fullName = document.getElementById('regOpFullName').value.trim();
-    if (!fullName) {
-      setAuthMessage('Enter your full name.');
-      return;
-    }
-    signIn(registerForm,
-      document.getElementById('regOpUsername').value,
-      document.getElementById('regOpPassword').value,
-      { fullName, role: document.getElementById('regOpRole').value });
-  });
-
-  document.getElementById('logoutBtn').addEventListener('click', () => {
-    clearCredentials();
-    showFrontDeskLogin();
-  });
-
-  window.addEventListener('hotel-auth-required', () => showFrontDeskLogin('Sign in again to continue.'));
-
-  if (getCredentials()) enterWorkspace(getCredentials()).catch(error => showFrontDeskLogin(error.message));
-  else showFrontDeskLogin();
+  document.getElementById('logoutBtn').addEventListener('click', logout);
+  window.addEventListener('hotel-auth-required', () => showLogin('Sign in again to continue.'));
+  if (getCredentials()) {
+    getAccount().then(account => role(account) === 'ADMIN' ? showWorkspace(account) : redirect(account))
+      .catch(error => showLogin(error.message));
+  } else showLogin();
 }

@@ -30,12 +30,14 @@ class RefundServiceTest {
 
     @Mock
     private RefundRepository refundRepository;
+    @Mock
+    private RefundPolicyService refundPolicyService;
 
     private RefundService refundService;
 
     @BeforeEach
     void setUp() {
-        refundService = new RefundService(refundRepository);
+        refundService = new RefundService(refundRepository, refundPolicyService);
     }
 
     private RefundEntity refund(long bookingId, String amount, RefundState state) {
@@ -61,6 +63,7 @@ class RefundServiceTest {
         assertEquals(new BigDecimal("15000.00"), result.amount());
         assertEquals("Guest cancelled", result.refundReason());
         assertEquals(RefundState.PENDING, result.state());
+        verify(refundPolicyService).validateManualRefund(r);
         verify(refundRepository).save(r);
     }
 
@@ -95,7 +98,8 @@ class RefundServiceTest {
     @Test
     @DisplayName("39. Deleting an unknown refund gives 404 and deletes nothing")
     void delete_unknownRefund_returns404() {
-        when(refundRepository.existsById(9L)).thenReturn(false);
+        when(refundPolicyService.changeState(9L, RefundState.FAILED))
+                .thenThrow(new ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> refundService.delete(9L));

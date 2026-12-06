@@ -1,0 +1,10 @@
+Application SHA 5d2498b9df001c0e52f503d20ac203d704b70db4
+
+Chromium 158.0.8127.18
+PASS guest self-registration, EN/RU validation and form values preserved on language switch
+PASS room search and booking in RU, booking/financial persistence after reload, profile validation in EN/RU and password change
+PASS EN/RU receptionist calendar, payment recording, completion, persisted list and remaining balance
+PASS housekeeping role routing, filtered inventory, state transitions, RU switch
+PASS guest sees the completed partial payment in cancellation preview and cannot open admin
+PASS hotel CRUD, review PENDING → PUBLISHED → HIDDEN, safe text, separate public session and reload
+PASS zero uncaught JavaScript errors

@@ -8,14 +8,13 @@ import java.time.OffsetDateTime;
 /**
  * How much money the guest gets back for a booking, by the cancellation rules.
  *
- * @param bookingTotal      nights x price per night
- * @param cancelledAt       when the booking was cancelled (for a booking that is not cancelled yet: now,
- *                          so the quote shows what the guest would get by cancelling now)
+ * @param bookingTotal      confirmed total for the stay, or null for an unconfirmed legacy booking
+ * @param cancelledAt       recorded cancellation time, null when unknown, or now for a confirmed booking preview
  * @param daysBeforeArrival whole days between cancellation and arrival (negative after arrival)
  * @param refundPercent     100, 50 or 0
- * @param refundAmount      bookingTotal x refundPercent / 100
+ * @param refundAmount      unused policy amount capped by completed payments
  * @param eligible          true when a refund can be issued right now
- * @param message           the rule that was applied or the reason why no refund is possible
+ * @param message           rule or refusal code for display in the workspace language
  */
 public record RefundQuote(
         Long bookingId,
@@ -27,9 +26,4 @@ public record RefundQuote(
         BigDecimal refundAmount,
         boolean eligible,
         String message
-) {
-    public RefundQuote notEligible(String reason) {
-        return new RefundQuote(bookingId, bookingState, bookingTotal, cancelledAt, daysBeforeArrival,
-                refundPercent, refundAmount, false, reason);
-    }
-}
+) {}

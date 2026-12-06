@@ -47,6 +47,9 @@ hotel:
     receptionist:
       username: ${HOTEL_RECEPTIONIST_USERNAME:}
       password: ${HOTEL_RECEPTIONIST_PASSWORD:}
+    housekeeping:
+      username: ${HOTEL_HOUSEKEEPING_USERNAME:}
+      password: ${HOTEL_HOUSEKEEPING_PASSWORD:}
     guest:
       username: ${HOTEL_GUEST_USERNAME:}
       password: ${HOTEL_GUEST_PASSWORD:}

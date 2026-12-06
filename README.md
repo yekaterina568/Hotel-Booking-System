@@ -16,11 +16,13 @@
 
 ## What the system does
 
-A hotel management system for guest records, room availability and bookings, check-in/check-out, payments and refunds, housekeeping, keycards, and reviews. Role-protected reception and admin pages provide dashboards and reports.
+The Hotel Booking System combines a bilingual guest account with reception, housekeeping and administration workspaces. Guests can register, search availability, book a room, see their balance and stay history, cancel according to policy, and review a completed stay. Reception staff manage arrivals, departures, the reservation calendar, and internal payments. Housekeeping tracks room readiness. Administrators manage hotels, rooms and records, moderate reviews, and download reports.
+
+Reservations store the agreed rate. Staff can record partial payments and apply refunds within the cancellation rules and completed payments. PostgreSQL enforces booking overlap constraints and preserves financial and review history.
 
 ## Run locally
 
-Requirements: JDK 26 and Docker Compose. From the project root, copy `.env.example` to `.env`, set local passwords, and run:
+Install JDK 26, Docker Compose, and a browser. The backend uses Spring Boot 4.1.2. Compose uses PostgreSQL 17. From the project root, create a local `.env` from `.env.example`, set local credentials, and launch the application.
 
 ```sh
 cp .env.example .env
@@ -31,21 +33,14 @@ set +a
 (cd backend && ./mvnw spring-boot:run)
 ```
 
-On first startup, Liquibase creates the schema, the Grand Almaty hotel, and four demo rooms. Open the front desk at <http://localhost:3000/>, the receptionist panel at <http://localhost:3000/reception.html>, or the admin panel at <http://localhost:3000/admin.html>. Use the credentials configured in `.env` to sign in. Backend health: <http://localhost:8080/actuator/health>. `seed/rooms.csv` lists the demo rooms; the Liquibase changeset is the database seed source.
+Liquibase creates the schema, the Grand Almaty hotel and four sample rooms. Open the [sign-in page](http://localhost:3000/) and use the configured staff credentials or register a guest account. The API listens on port 8080 and the website on port 3000.
 
-Run backend tests:
+The [BIS demonstration guide](docs/final/DEMO_GUIDE.md) provides commands for an isolated database, synthetic accounts for all four roles, a live walkthrough and the backup video script.
 
-```sh
-cd backend
-./mvnw test
-```
+## Verification
 
-## Demo component status
+Run `./mvnw test` in `backend`. Set `WEEK13_TEST_JDBC_URL` and `WEEK14_TEST_JDBC_URL` before the command to include PostgreSQL integration tests. Point both at an isolated PostgreSQL database and set the same `POSTGRES_USER` and `POSTGRES_PASSWORD` the backend uses. The checks create their own schemas.
 
-| Component | Status |
-|---|---|
-| 5+ functions | Implemented: guest and booking management, availability checks, check-in/out, booking extension/cancellation, payments/refunds, housekeeping, and reviews |
-| Multiple languages | Not implemented; the current interface is in English |
-| Search | Implemented in front-desk queues, receptionist records, and admin records |
-| Admin panel | Implemented: hotel, room, booking, and review management, dashboard, and reports |
-
+- [Implementation report](docs/final/IMPLEMENTATION_REPORT.md)
+- [Test report](docs/final/TEST_REPORT.md)
+- [Requirements checklist](docs/final/REQUIREMENTS_CHECKLIST.md)

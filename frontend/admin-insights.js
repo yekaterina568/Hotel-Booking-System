@@ -8,7 +8,7 @@ const reportTypes = {
   REVIEWS: { statuses: ['PENDING', 'PUBLISHED', 'HIDDEN'], dates: 'Review creation date' }
 };
 const chartColors = ['#3644a5', '#24868b', '#5176b5', '#b65a3b', '#795c9b'];
-const countFormat = new Intl.NumberFormat('en');
+const countFormat = { format: hotelI18n.number };
 let dashboardRequest = 0;
 let reportRequest = 0;
 let chartInstances = [];
@@ -35,9 +35,9 @@ function initInsights() {
     event.preventDefault();
     loadDashboard();
   });
-  element('chartLibrary').addEventListener('load', () => {
-    if (dashboardData) renderCharts(dashboardData);
-  });
+  const refreshCharts = () => { if (dashboardData) renderCharts(dashboardData); };
+  element('chartLibrary').addEventListener('load', refreshCharts);
+  window.addEventListener('hotel-language-change', refreshCharts);
 
   const reportForm = element('reportFilters');
   element('reportType').addEventListener('change', configureReportFilters);
@@ -90,6 +90,7 @@ async function loadDashboard() {
     const data = await request('/dashboard?' + formQuery(element('dashboardFilters')));
     if (!isCurrent()) return;
     dashboardData = data;
+    reportingZone = data.zone;
     renderDashboard(data);
     showFeedback(status);
   } catch (error) {
@@ -123,7 +124,7 @@ function renderDashboard(data) {
   activity.replaceChildren();
   Object.entries(labels).forEach(([key, label]) => {
     let value = data.activity[key];
-    if (key === 'averagePublishedRating') value = value == null ? '—' : Number(value).toFixed(2) + ' / 5';
+    if (key === 'averagePublishedRating') value = value == null ? '—' : hotelI18n.number(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' / 5';
     metric(activity, label, value, key);
   });
   const dates = data.filters;
@@ -147,11 +148,12 @@ function renderCharts(data) {
   const container = element('dashboardCharts');
   container.replaceChildren();
   const trend = points => points.map(point => [
-    data.granularity === 'year' ? point.date.slice(0, 4)
-      : data.granularity === 'month' ? point.date.slice(0, 7) : point.date,
+    data.granularity === 'year' ? point.date.slice(0, 4) : hotelI18n.t(hotelI18n.date(point.date, {
+      timeZone: 'UTC', year: 'numeric', month: 'short', ...(data.granularity === 'month' ? {} : { day: 'numeric' })
+    })),
     point.count
   ]);
-  const categories = groups => groups.map(group => [displayStatus(group.label), group.count]);
+  const categories = groups => groups.map(group => [hotelI18n.t(displayStatus(group.label)), group.count]);
   const hotelsByName = new Map();
   data.bookingsPerHotel.forEach(hotel => hotelsByName.set(hotel.name, (hotelsByName.get(hotel.name) || 0) + 1));
   const hotelsData = data.bookingsPerHotel.map(hotel => [
@@ -201,7 +203,7 @@ function drawChart(container, title, label, type, rows, horizontal = false) {
       data: {
         labels: chartRows.map(([name]) => name),
         datasets: [{
-          label: 'Count',
+          label: hotelI18n.t('Count'),
           data: chartRows.map(([, count]) => count),
           borderColor: type === 'doughnut' ? '#fff' : chartColors[0],
           backgroundColor: type === 'doughnut' ? chartColors : (type === 'line' ? '#3644a51a' : chartColors[2]),
@@ -213,6 +215,7 @@ function drawChart(container, title, label, type, rows, horizontal = false) {
         indexAxis: horizontal ? 'y' : 'x',
         responsive: true,
         maintainAspectRatio: false,
+        locale: hotelI18n.locale(),
         animation: false,
         plugins: { legend: { display: type === 'doughnut', position: 'bottom' } },
         scales: type === 'doughnut' ? undefined : (horizontal
@@ -299,10 +302,22 @@ function renderFields(target, fields) {
     const label = document.createElement('dt');
     label.textContent = name;
     const detail = document.createElement('dd');
-    detail.textContent = displayValue(value);
+    detail.textContent = reportValue(name, value);
     field.append(label, detail);
     return field;
   }));
+}
+
+function reportValue(name, value) {
+  if (value == null || value === '') return '—';
+  if (typeof value === 'number') {
+    if (['Amount', 'Agreed total', 'Price per night', 'Completed refund amount'].includes(name)) return displayAmount(value);
+    return countFormat.format(value);
+  }
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:/.test(value)) return displayDateTime(value);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return hotelI18n.date(value, { dateStyle: 'medium', timeZone: 'UTC' });
+  if (['Status', 'Booking status', 'Cleaning status', 'Type', 'Price status'].includes(name)) return displayStatus(value);
+  return displayValue(value);
 }
 
 function renderReport(report) {
@@ -316,9 +331,8 @@ function renderReport(report) {
   report.rows.forEach(values => {
     const row = addRow(rows);
     values.forEach((value, index) => {
-      const display = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:/.test(value)
-        ? displayDateTime(value) : displayValue(value);
-      addCell(row, display, { label: report.columns[index] });
+      const label = report.columns[index];
+      addCell(row, reportValue(label, value), { label, contentIsData: ['Hotel', 'City'].includes(label) });
     });
   });
   if (!report.rows.length) showEmpty(rows, report.columns.length, 'No records match the selected filters.');
@@ -347,14 +361,16 @@ async function exportReport(printable) {
   }
   if (popup) {
     popup.opener = null;
-    popup.document.body.textContent = 'Loading printable report…';
+    popup.document.body.textContent = hotelI18n.t('Loading printable report…');
   }
 
   button.disabled = true;
   showFeedback(status, printable ? 'Preparing printable report…' : 'Preparing CSV…');
   try {
     const path = printable ? '/reports/print' : '/reports/export';
-    const response = await request(path + '?' + selection, { raw: true });
+    const exportQuery = new URLSearchParams(selection);
+    exportQuery.set('lang', document.documentElement.lang);
+    const response = await request(path + '?' + exportQuery, { raw: true });
     const blob = await response.blob();
     if (!credentials || selection !== reportSelection) {
       popup?.close();

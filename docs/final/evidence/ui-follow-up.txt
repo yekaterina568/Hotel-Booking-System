@@ -1,0 +1,7 @@
+Application source: 5d2498b9df001c0e52f503d20ac203d704b70db4
+Chromium 158.0.8127.18, desktop viewport 1280×720, isolated PostgreSQL demo.
+The changed stylesheet and receptionist script were served directly from the committed tree.
+
+PASS Reached the Front Desk from the Administration menu and returned to Administration at 720 px height.
+PASS A chosen guest remained selected after the matching receptionist guest search refreshed the options.
+PASS No uncaught JavaScript errors.

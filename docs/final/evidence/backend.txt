@@ -1,0 +1,10 @@
+Application SHA 22a0f96290c2438cbb2e3849f5f6d7eeb20a8683
+JDK 26.0.2.1 | Spring Boot 4.1.2 | isolated PostgreSQL 17.11
+Command: ./mvnw -B verify
+WEEK13_TEST_JDBC_URL and WEEK14_TEST_JDBC_URL set to the isolated PostgreSQL test database.
+
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.64 s -- in com.hotelbooking.payment.service.FinancePostgresTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 11.59 s -- in com.hotelbooking.admin.Week13PostgresTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.550 s -- in com.hotelbooking.reception.ReceptionPostgresTest
+[INFO] Tests run: 178, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS

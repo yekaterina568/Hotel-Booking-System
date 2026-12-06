@@ -7,6 +7,7 @@ import com.hotelbooking.refund.model.RefundDto;
 import com.hotelbooking.refund.model.RefundState;
 import com.hotelbooking.refund.service.RefundService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -68,4 +69,11 @@ public class RefundController {
     public void delete(@PathVariable Long id) {
         refundService.delete(id);
     }
+
+    @PatchMapping("/{id}/status")
+    public RefundDto changeState(@PathVariable Long id, @Valid @RequestBody ChangeState request) {
+        return refundService.changeState(id, request.state());
+    }
+
+    public record ChangeState(@NotNull RefundState state) {}
 }

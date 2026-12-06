@@ -3,7 +3,9 @@ package com.hotelbooking.account.db;
 import com.hotelbooking.booking.db.BookingEntity;
 import com.hotelbooking.refund.db.RefundEntity;
 import com.hotelbooking.review.db.ReviewEntity;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -28,6 +30,10 @@ public interface GuestStayRepository extends JpaRepository<BookingEntity, Long> 
             where b.bookingId = :bookingId and b.guest.guestId = :guestId
             """)
     Optional<BookingEntity> findOwned(@Param("bookingId") Long bookingId, @Param("guestId") Long guestId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from BookingEntity b where b.bookingId = :bookingId and b.guest.guestId = :guestId")
+    Optional<BookingEntity> lockOwned(@Param("bookingId") Long bookingId, @Param("guestId") Long guestId);
 
     @Query("""
             select r from RefundEntity r

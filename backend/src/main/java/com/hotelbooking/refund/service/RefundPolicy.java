@@ -1,7 +1,6 @@
 package com.hotelbooking.refund.service;
 
 import com.hotelbooking.booking.db.BookingEntity;
-import com.hotelbooking.booking.model.BookingDto;
 import com.hotelbooking.booking.model.BookingState;
 import com.hotelbooking.refund.model.RefundQuote;
 
@@ -23,6 +22,7 @@ public final class RefundPolicy {
 
     public static final int FULL_REFUND_DAYS = 7;
     public static final int HALF_REFUND_DAYS = 3;
+    private static final BigDecimal ZERO = new BigDecimal("0.00");
 
     private RefundPolicy() {
     }
@@ -42,45 +42,35 @@ public final class RefundPolicy {
         return 0;
     }
 
-    /** Price of the whole stay: nights x price per night, or null when the room price is unknown. */
-    public static BigDecimal bookingTotal(BookingEntity booking) {
-        Long nights = BookingDto.countNights(booking.getExpectedArrival(), booking.getExpectedDeparture());
-        BigDecimal price = booking.getRoom() == null ? null : booking.getRoom().getPricePerNight();
-        if (nights == null || price == null) {
-            return null;
-        }
-        return price.multiply(BigDecimal.valueOf(nights)).setScale(2, RoundingMode.HALF_UP);
+    public static RefundQuote quote(BookingEntity booking, OffsetDateTime now,
+                                    BigDecimal completedPayments, BigDecimal activeRefunds) {
+        BookingState state = booking.getState();
+        OffsetDateTime cancelledAt = booking.getCancelledAt();
+        if (cancelledAt == null && state == BookingState.CONFIRMED) cancelledAt = now;
+        OffsetDateTime arrival = booking.getExpectedArrival();
+        long daysBefore = arrival == null || cancelledAt == null ? 0 : Duration.between(cancelledAt, arrival).toDays();
+        int percent = percent(cancelledAt, arrival);
+        BigDecimal total = booking.getAgreedTotal();
+        BigDecimal policyLimit = total == null ? ZERO
+                : total.multiply(BigDecimal.valueOf(percent)).movePointLeft(2).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal available = policyLimit.min(completedPayments).subtract(activeRefunds).max(ZERO)
+                .setScale(2, RoundingMode.HALF_UP);
+
+        String rule = reason(state, cancelledAt, total, percent, completedPayments, activeRefunds, available);
+        boolean eligible = state == BookingState.CANCELLED && available.signum() > 0 && activeRefunds.signum() == 0;
+        return new RefundQuote(booking.getBookingId(), state, total, cancelledAt, daysBefore,
+                percent, available, eligible, rule);
     }
 
-    /** Builds the quote for a booking; {@code now} is used when the booking hasn't been cancelled yet. */
-    public static RefundQuote quote(BookingEntity booking, OffsetDateTime now) {
-        BookingState state = booking.getState();
-        OffsetDateTime cancelledAt = booking.getCancelledAt() != null ? booking.getCancelledAt() : now;
-        OffsetDateTime arrival = booking.getExpectedArrival();
-        long daysBefore = arrival == null ? 0 : Duration.between(cancelledAt, arrival).toDays();
-        int percent = percent(cancelledAt, arrival);
-        BigDecimal total = bookingTotal(booking);
-        BigDecimal amount = total == null ? BigDecimal.ZERO.setScale(2)
-                : total.multiply(BigDecimal.valueOf(percent)).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-
-        String rule = switch (percent) {
-            case 100 -> "Отмена за " + FULL_REFUND_DAYS + "+ дней до заезда: возврат 100%";
-            case 50 -> "Отмена за " + HALF_REFUND_DAYS + "–" + (FULL_REFUND_DAYS - 1) + " дней до заезда: возврат 50%";
-            default -> "Отмена менее чем за " + HALF_REFUND_DAYS + " дня до заезда или после него: возврата нет";
-        };
-
-        RefundQuote quote = new RefundQuote(booking.getBookingId(), state, total, cancelledAt, daysBefore,
-                percent, amount, true, rule);
-        if (total == null) {
-            return quote.notEligible("Не удалось посчитать стоимость брони: у номера нет цены");
-        }
-        if (state != BookingState.CANCELLED) {
-            return quote.notEligible("Возврат возможен только по отменённой брони. " + rule
-                    + (state == BookingState.CONFIRMED ? " (если отменить сейчас)" : ""));
-        }
-        if (percent == 0) {
-            return quote.notEligible(rule);
-        }
-        return quote;
+    private static String reason(BookingState state, OffsetDateTime cancelledAt, BigDecimal total, int percent,
+                                 BigDecimal paid, BigDecimal reserved, BigDecimal available) {
+        if (total == null) return "BOOKING_RATE_UNCONFIRMED";
+        if (reserved.signum() > 0) return "REFUND_ALREADY_RECORDED";
+        if (state != BookingState.CANCELLED && state != BookingState.CONFIRMED) return "REFUND_NOT_CANCELLED";
+        if (cancelledAt == null) return "REFUND_CANCELLATION_TIME_UNKNOWN";
+        if (percent == 0) return "REFUND_POLICY_EXPIRED";
+        if (paid.signum() <= 0) return "REFUND_NO_COMPLETED_PAYMENT";
+        if (available.signum() <= 0) return "REFUND_NO_AVAILABLE_AMOUNT";
+        return percent == 100 ? "REFUND_POLICY_FULL" : "REFUND_POLICY_HALF";
     }
 }

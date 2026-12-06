@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -51,9 +52,16 @@ public interface BookingRepository extends JpaRepository<BookingEntity, Long> {
     @Query(value = "SELECT room_id FROM rooms WHERE room_id = :roomId FOR UPDATE", nativeQuery = true)
     Long lockRoom(@Param("roomId") Long roomId);
 
-    /** Locks the booking row until the end of the transaction, so two refund requests can't run at once. */
-    @Query(value = "SELECT booking_id FROM bookings WHERE booking_id = :bookingId FOR UPDATE", nativeQuery = true)
-    Long lockBooking(@Param("bookingId") Long bookingId);
+    @Query(value = "SELECT CAST(cleaning_state AS text) FROM rooms WHERE room_id = :roomId FOR UPDATE",
+            nativeQuery = true)
+    String lockRoomCleaningState(@Param("roomId") Long roomId);
+
+    @Modifying
+    @Query(value = "UPDATE rooms SET cleaning_state = 'DIRTY' WHERE room_id = :roomId", nativeQuery = true)
+    void markRoomDirty(@Param("roomId") Long roomId);
+
+    @Query(value = "SELECT price_per_night FROM rooms WHERE room_id = :roomId", nativeQuery = true)
+    BigDecimal findRoomRate(@Param("roomId") Long roomId);
 
     /** Turns off every keycard issued for the booking. Returns how many cards were deactivated. */
     @Modifying

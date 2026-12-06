@@ -6,10 +6,10 @@ import com.hotelbooking.booking.model.BookingState;
 import com.hotelbooking.booking.service.BookingService;
 import com.hotelbooking.refund.db.RefundEntity;
 import com.hotelbooking.refund.db.RefundRepository;
+import com.hotelbooking.refund.service.RefundPolicyService;
 import com.hotelbooking.refund.service.RefundService;
 import com.hotelbooking.room.db.RoomEntity;
 import com.hotelbooking.room.model.CleaningState;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,12 +23,10 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.when;
 
 /**
- * Tests that found bugs in the application code. See docs/week13-test-report.md.
- * They are switched off with @Disabled so the build stays green until the developers fix the bugs.
- * After the fix: delete the @Disabled line and the test must pass.
- * BUG-2 is fixed (RefundService.create rejects amounts <= 0), so test 68 runs again.
+ * Regression tests for defects documented in docs/week13-test-report.md.
  */
 @ExtendWith(MockitoExtension.class)
 class FoundBugsTest {
@@ -37,9 +35,10 @@ class FoundBugsTest {
     private BookingRepository bookingRepository;
     @Mock
     private RefundRepository refundRepository;
+    @Mock
+    private RefundPolicyService refundPolicy;
 
     @Test
-    @Disabled("BUG-1: check-in into a dirty room is allowed. Waiting for a fix in BookingService.checkIn")
     @DisplayName("67. BUG-1: a guest must not be checked into a DIRTY room (expected 409)")
     void checkIn_dirtyRoom_shouldBeRejected() {
         RoomEntity room = new RoomEntity();
@@ -49,13 +48,14 @@ class FoundBugsTest {
         booking.setBookingId(3L);
         booking.setRoom(room);
         booking.setState(BookingState.CONFIRMED);
-        lenient().when(bookingRepository.lockById(3L)).thenReturn(Optional.of(booking));
-        lenient().when(bookingRepository.save(booking)).thenReturn(booking);
+        when(bookingRepository.lockById(3L)).thenReturn(Optional.of(booking));
+        when(bookingRepository.lockRoomCleaningState(10L)).thenReturn("DIRTY");
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> new BookingService(bookingRepository).checkIn(3L));
 
         assertEquals(409, ex.getStatusCode().value());
+        assertEquals("ROOM_NOT_CLEANED", ex.getBody().getProperties().get("code"));
     }
 
     @Test
@@ -69,7 +69,7 @@ class FoundBugsTest {
         lenient().when(refundRepository.save(refund)).thenReturn(refund);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> new RefundService(refundRepository).create(refund));
+                () -> new RefundService(refundRepository, refundPolicy).create(refund));
 
         assertEquals(400, ex.getStatusCode().value());
     }

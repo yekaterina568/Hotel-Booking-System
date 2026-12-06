@@ -58,7 +58,7 @@ body { font-family: var(--font); background: var(--bg); color: var(--ink); font-
 .brand-name { font-weight: 600; font-size: 16px; line-height: 1.2; color: #fff; }
 .brand-sub { font-size: 10.5px; color: #9FB0C8; letter-spacing: .14em; text-transform: uppercase; margin-top: 3px; }
 
-.nav-menu { display: flex; flex-direction: column; gap: 4px; flex: 1; margin-top: 14px; }
+.nav-menu { display: flex; flex-direction: column; gap: 4px; flex: 1; min-height: 0; margin-top: 14px; overflow-y: auto; }
 .nav-item {
   display: flex; align-items: center;
   min-height: 46px; padding: 0 14px;
@@ -236,7 +236,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .badge-overdue { background: var(--err-bg); color: var(--err-tx); border: 1px solid var(--err-bd); margin-left: 6px; }
 .badge-today { background: #FBF5E6; color: var(--gold-deep); border: 1px solid #E8D6A6; margin-left: 6px; }
 
-/* ===== 2GIS ===== */
+/* ===== Guest reviews ===== */
 .gis-header-card {
   display: flex; justify-content: space-between; align-items: center; gap: 28px;
   padding: 30px 28px; color: #fff; flex-wrap: wrap;
@@ -324,4 +324,27 @@ tbody tr:last-child td { border-bottom: 0; }
   .auth-card { padding: 28px 22px; }
   .system-status { display: none; }
   .gis-score-box { width: 100%; justify-content: space-between; }
+}
+
+.language-switch {
+  position: fixed; top: 12px; right: 12px; z-index: 50; display: flex; gap: 2px;
+  border: 1px solid #aab5c8; border-radius: 8px; background: #fff; padding: 3px;
+  box-shadow: 0 2px 8px #101b3626;
+}
+.language-switch button {
+  min-width: 33px; min-height: 28px; border: 0; border-radius: 5px; background: transparent;
+  color: #223659; font: 700 12px system-ui, sans-serif; cursor: pointer;
+}
+.language-switch button[aria-pressed="true"] { background: #223659; color: #fff; }
+.language-switch button:focus-visible { outline: 2px solid #4362a6; outline-offset: 2px; }
+.auth-tabs:has([data-auth-tab="guest"]) { grid-template-columns: repeat(3, 1fr); }
+.auth-tabs:has([data-auth-tab="guest"]) .auth-tab { min-height: 44px; height: auto; padding: 4px; }
+body:has(.language-switch) dialog[open] .language-switch { position: static; margin: 0 0 8px auto; width: max-content; }
+
+[lang="ru"] .page-title::before { content: 'Grand Almaty · Управление отелем'; }
+.admin-page .topbar, .reception-page .reception-header { padding-right: 84px; }
+@media (max-width: 600px) {
+  .admin-page .topbar, .reception-page .reception-header { padding-right: 0; }
+  .admin-page .topbar { padding-top: 48px; padding-right: 20px; }
+  .reception-page .reception-sidebar { padding-top: 42px; }
 }

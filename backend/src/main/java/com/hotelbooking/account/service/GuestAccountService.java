@@ -8,6 +8,7 @@ import com.hotelbooking.account.model.RegisterRequest;
 import com.hotelbooking.account.model.StaffAccountRequest;
 import com.hotelbooking.account.model.UpdateProfileRequest;
 import com.hotelbooking.auth.HotelUserDetailsService;
+import com.hotelbooking.config.ApiProblem;
 import com.hotelbooking.guest.db.GuestEntity;
 import com.hotelbooking.guest.db.GuestRepository;
 import com.hotelbooking.guest.service.GuestService;
@@ -52,13 +53,7 @@ public class GuestAccountService {
     }
 
     /**
-     * Creates a login for a guest.
-     * <ul>
-     *     <li>New passport: a new guest profile is created with the front-desk rules.</li>
-     *     <li>Passport already known to the hotel: the login is linked to that profile, so the guest sees the
-     *     bookings made at the front desk. The phone must match the one in the profile, otherwise anyone who
-     *     knows a passport number could take over the profile.</li>
-     * </ul>
+     * Creates a guest profile and login. Existing profiles are linked by staff after verifying the guest.
      */
     @Transactional
     public GuestProfile register(RegisterRequest request) {
@@ -70,29 +65,29 @@ public class GuestAccountService {
         }
 
         String passport = GuestService.normalizePassport(request.passportNum());
-        GuestEntity guest = guests.findByPassportNum(passport).orElse(null);
-        if (guest != null) {
-            if (accounts.existsByGuest_GuestId(guest.getGuestId())) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "Для этого паспорта уже создан личный кабинет. Войдите с вашим логином");
-            }
-            if (!guest.getPhoneNum().equals(GuestService.normalizePhone(request.phoneNum()))) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "Гость с этим паспортом уже есть в отеле. Укажите телефон, который вы оставляли "
-                                + "на стойке регистрации, или обратитесь к администратору");
-            }
-        } else {
-            guest = new GuestEntity();
-            guest.setFirstName(request.firstName());
-            guest.setLastName(request.lastName());
-            guest.setPassportNum(request.passportNum());
-            guest.setPhoneNum(request.phoneNum());
+        if (guests.findByPassportNum(passport).isPresent()) {
+            throw existingProfile();
+        }
+        GuestEntity guest = new GuestEntity();
+        guest.setFirstName(request.firstName());
+        guest.setLastName(request.lastName());
+        guest.setPassportNum(request.passportNum());
+        guest.setPhoneNum(request.phoneNum());
+        try {
             guestService.create(guest);
+        } catch (ResponseStatusException exception) {
+            if (exception.getStatusCode() == HttpStatus.CONFLICT) throw existingProfile();
+            throw exception;
         }
 
         GuestAccountEntity account = save(guest, username, request.password());
         log.info("Registered guest account id={} for guest id={}", account.getAccountId(), guest.getGuestId());
         return toProfile(account);
+    }
+
+    private static ApiProblem existingProfile() {
+        return new ApiProblem(HttpStatus.CONFLICT, "GUEST_PROFILE_EXISTS",
+                "A guest profile already exists for this passport. Sign in or ask reception to set up your account.");
     }
 
     /**
