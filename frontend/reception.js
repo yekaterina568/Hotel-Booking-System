@@ -803,6 +803,7 @@
     guestRequest?.abort();
     const controller = new AbortController();
     guestRequest = controller;
+    const selectedId = selectedGuest?.guestId ?? guestSelect.value;
     guestSelect.disabled = true;
     setOptions(guestSelect, [['', 'Loading guests…']]);
     try {
@@ -811,7 +812,7 @@
       const guests = data.rows;
       if (selectedGuest && !guests.some(guest => guest.guestId === selectedGuest.guestId)) guests.unshift(selectedGuest);
       const options = guests.map(guest => [guest.guestId, guest.firstName + ' ' + guest.lastName + ' · #' + guest.guestId]);
-      setOptions(guestSelect, [['', options.length ? 'Select a guest' : 'No matching guests'], ...options], selectedGuest?.guestId);
+      setOptions(guestSelect, [['', options.length ? 'Select a guest' : 'No matching guests'], ...options], selectedId);
     } catch (error) {
       if (!controller.signal.aborted) {
         setOptions(guestSelect, [['', 'Could not load guests']]);

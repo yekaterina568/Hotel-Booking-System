@@ -58,7 +58,7 @@ body { font-family: var(--font); background: var(--bg); color: var(--ink); font-
 .brand-name { font-weight: 600; font-size: 16px; line-height: 1.2; color: #fff; }
 .brand-sub { font-size: 10.5px; color: #9FB0C8; letter-spacing: .14em; text-transform: uppercase; margin-top: 3px; }
 
-.nav-menu { display: flex; flex-direction: column; gap: 4px; flex: 1; margin-top: 14px; }
+.nav-menu { display: flex; flex-direction: column; gap: 4px; flex: 1; min-height: 0; margin-top: 14px; overflow-y: auto; }
 .nav-item {
   display: flex; align-items: center;
   min-height: 46px; padding: 0 14px;
