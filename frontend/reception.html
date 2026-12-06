@@ -5,14 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Receptionist Panel · Hotel Management</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme-v2.css">
   <link rel="stylesheet" href="reception.css">
+  <link rel="stylesheet" href="staff-v2.css">
   <script defer src="i18n-dictionary.js"></script>
   <script defer src="i18n.js"></script>
+  <script defer src="runtime-config.js"></script>
   <script defer src="auth.js"></script>
+  <script defer src="staff-v2.js"></script>
   <script defer src="finance.js"></script>
   <script defer src="reception.js"></script>
 </head>
-<body class="reception-page">
+<body class="reception-page staff-page">
   <main id="reception-sign-in" class="auth-page">
     <section class="auth-panel panel">
       <h1>Receptionist sign-in</h1>
@@ -26,29 +30,34 @@
     </section>
   </main>
 
-  <div id="reception-app" class="reception-layout" hidden>
-    <aside class="reception-sidebar">
-      <div class="reception-brand"><span aria-hidden="true">H</span><div><strong>Hotel Management</strong><small>Receptionist Panel</small></div></div>
-      <nav id="reception-nav" aria-label="Receptionist navigation">
-        <a href="#overview">Overview</a>
-        <a href="#calendar">Reservation Calendar</a>
-        <a href="#reservations">Reservations</a>
-        <a href="#arrivals">Arrivals</a>
-        <a href="#departures">Departures</a>
-        <a href="#rooms">Rooms</a>
-        <a href="#guests">Guests</a>
-        <a href="payments.html">Payments</a>
-      </nav>
-      <div class="reception-account">
-        <a href="admin.html" id="reception-admin-link" hidden>Administration ↗</a>
-        <strong id="reception-username"></strong>
-        <small id="reception-role"></small>
-        <button id="reception-logout" type="button">Sign out</button>
+  <div id="reception-app" class="staff-shell" hidden>
+    <a class="v2-skip" href="#staff-main">Skip to content</a>
+    <aside class="staff-sidebar">
+      <div class="staff-brand">
+        <span class="staff-brand-mark" aria-hidden="true">H</span>
+        <div><strong>Hotel Booking System</strong><small>Receptionist Panel</small></div>
+        <button type="button" class="staff-menu-toggle" data-staff-menu aria-controls="reception-nav" aria-expanded="false" aria-label="Staff menu"><span aria-hidden="true">☰</span> Menu</button>
       </div>
+      <nav class="staff-nav" id="reception-nav" aria-label="Receptionist navigation">
+        <a href="#overview" class="staff-nav-item" data-icon="dashboard">Overview</a>
+        <a href="#calendar" class="staff-nav-item" data-icon="calendar">Reservation Calendar</a>
+        <a href="#reservations" class="staff-nav-item" data-icon="bookings">Reservations</a>
+        <a href="#arrivals" class="staff-nav-item" data-icon="arrivals">Arrivals</a>
+        <a href="#departures" class="staff-nav-item" data-icon="departures">Departures</a>
+        <a href="#rooms" class="staff-nav-item" data-icon="rooms">Rooms</a>
+        <a href="#guests" class="staff-nav-item" data-icon="guests">Guests</a>
+        <a href="payments.html" class="staff-nav-item" data-icon="payments">Payments</a>
+        <a href="admin.html" class="staff-nav-item" data-icon="admin" id="reception-admin-link" hidden>Administration ↗</a>
+      </nav>
+      <a class="staff-public-link" href="index.html" data-icon="website">Guest website</a>
     </aside>
-
-    <main class="reception-main">
-      <header class="reception-header">
+    <main class="staff-main" id="staff-main">
+      <header class="staff-top">
+        <div class="staff-context"><span>Staff workspace</span><strong data-staff-section>Receptionist Panel</strong></div>
+        <div class="staff-top-actions"><div class="staff-identity" data-staff-identity hidden><strong data-staff-name id="reception-username" translate="no"></strong><small data-staff-role id="reception-role"></small></div><div class="staff-language-slot" data-language-slot></div><button id="reception-logout" class="btn btn-secondary" type="button">Sign out</button></div>
+      </header>
+      <div class="staff-content reception-main">
+      <header class="staff-heading reception-header">
         <div>
           <h1 id="reception-heading" tabindex="-1">Reservation Calendar</h1>
           <p id="reception-subtitle"></p>
@@ -57,10 +66,11 @@
       </header>
       <div id="reception-notice" role="status"></div>
       <div id="reception-view"></div>
+      </div>
     </main>
   </div>
 
-  <dialog id="reservation-detail" class="reception-dialog" aria-labelledby="reservation-title">
+  <dialog id="reservation-detail" data-testid="staff-booking-drawer" class="reception-dialog staff-drawer" aria-labelledby="reservation-title">
     <header><h2 id="reservation-title">Reservation details</h2><button class="reception-close" aria-label="Close reservation details" type="button" data-close>&times;</button></header>
     <div id="reservation-detail-content"></div>
     <form id="reservation-action" hidden>

@@ -5,10 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Hotel PMS — Administration</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme-v2.css">
   <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="staff-v2.css">
   <script src="i18n-dictionary.js" defer></script>
   <script src="i18n.js" defer></script>
+  <script src="runtime-config.js" defer></script>
   <script src="auth.js" defer></script>
+  <script src="staff-v2.js" defer></script>
   <script src="finance.js" defer></script>
   <script src="admin-insights.js" defer></script>
   <script src="admin-management.js" defer></script>
@@ -16,42 +20,43 @@
   <script id="chartLibrary" src="vendor/chart.umd-4.5.1.min.js"
     integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ" defer></script>
 </head>
-<body class="admin-page">
-  <div class="app-layout">
-    <aside class="sidebar">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">H</span>
-        <div class="brand-info">
-          <span class="brand-name">Hotel PMS</span>
-          <span class="brand-sub">Administration</span>
-        </div>
+<body class="admin-page staff-page">
+  <div class="staff-shell">
+    <a class="v2-skip" href="#staff-main">Skip to content</a>
+    <aside class="staff-sidebar">
+      <div class="staff-brand">
+        <span class="staff-brand-mark" aria-hidden="true">H</span>
+        <div><strong>Hotel Booking System</strong><small>Administration</small></div>
+        <button type="button" class="staff-menu-toggle" data-staff-menu aria-controls="admin-side-nav" aria-expanded="false" aria-label="Staff menu"><span aria-hidden="true">☰</span> Menu</button>
       </div>
-      <nav class="nav-menu" aria-label="Administration">
-        <div id="adminNav" class="admin-nav" hidden>
-          <a href="#dashboard" class="nav-item" aria-current="page">Dashboard</a>
-          <a href="#hotels" class="nav-item">Hotels</a>
-          <a href="#rooms" class="nav-item">Rooms</a>
-          <a href="#guests" class="nav-item">Guests</a>
-          <a href="#bookings" class="nav-item">Bookings</a>
-          <a href="#booking-archive" class="nav-item">Booking Archive</a>
-          <a href="#refunds" class="nav-item">Refunds</a>
-          <a href="payments.html" class="nav-item">Payments</a>
-          <a href="#keycards" class="nav-item">Keycards</a>
-          <a href="#reviews" class="nav-item">Reviews <span id="navPending" class="nav-count" hidden></span></a>
-          <a href="#reports" class="nav-item">Reports</a>
+      <nav class="staff-nav" id="admin-side-nav" aria-label="Administration">
+        <div id="adminNav" class="staff-nav-group" hidden>
+          <span class="staff-nav-label">Operations</span>
+          <a href="#dashboard" class="staff-nav-item" data-icon="dashboard" aria-current="page">Dashboard</a>
+          <a href="#bookings" class="staff-nav-item" data-icon="bookings">Bookings</a>
+          <a href="#booking-archive" class="staff-nav-item" data-icon="archive">Booking Archive</a>
+          <a href="#guests" class="staff-nav-item" data-icon="guests">Guests</a>
+          <span class="staff-nav-label">Property</span>
+          <a href="#hotels" class="staff-nav-item" data-icon="hotels">Hotels</a>
+          <a href="#rooms" class="staff-nav-item" data-icon="rooms">Rooms</a>
+          <a href="#keycards" class="staff-nav-item" data-icon="keycards">Keycards</a>
+          <a href="#reviews" class="staff-nav-item" data-icon="reviews">Reviews <span id="navPending" class="nav-count" hidden></span></a>
+          <span class="staff-nav-label">Finance</span>
+          <a href="payments.html" class="staff-nav-item" data-icon="payments">Payments</a>
+          <a href="#refunds" class="staff-nav-item" data-icon="refunds">Refunds</a>
+          <a href="#reports" class="staff-nav-item" data-icon="reports">Reports</a>
         </div>
-        <a href="reception.html" class="nav-item">Receptionist Panel</a>
-        <a href="index.html" class="nav-item front-desk-link">← Front desk</a>
+        <a href="reception.html" class="staff-nav-item" data-icon="calendar">Receptionist Panel</a>
+        <a href="front-desk.html" class="staff-nav-item" data-icon="desk">← Front desk</a>
       </nav>
+      <a class="staff-public-link" href="index.html" data-icon="website">Guest website</a>
     </aside>
-
-    <main class="main-wrapper">
-      <header class="topbar">
-        <span class="page-title">Administration</span>
-        <button id="signOut" class="btn btn-secondary" type="button" hidden>Sign out</button>
+    <main class="staff-main" id="staff-main">
+      <header class="staff-top">
+        <div class="staff-context"><span>Staff workspace</span><strong data-staff-section>Administration</strong></div>
+        <div class="staff-top-actions"><div class="staff-identity" data-staff-identity hidden><strong data-staff-name translate="no"></strong><small data-staff-role></small></div><div class="staff-language-slot" data-language-slot></div><button id="signOut" class="btn btn-secondary" type="button" hidden>Sign out</button></div>
       </header>
-
-      <div class="admin-workspace">
+      <div class="staff-content admin-workspace">
         <section id="signInPanel" class="panel sign-in-panel" aria-labelledby="signInHeading">
           <h1 id="signInHeading">Admin sign-in</h1>
           <form id="signInForm">
@@ -69,8 +74,8 @@
         </section>
 
         <div id="dashboard" hidden>
-          <div class="admin-heading">
-            <h1 id="dashboardHeading" tabindex="-1">Dashboard</h1>
+          <div class="staff-heading admin-heading">
+            <div><h1 id="dashboardHeading" tabindex="-1">Dashboard</h1><p id="admin-section-summary"></p></div>
             <div class="heading-actions">
               <button id="refreshData" class="btn btn-secondary" type="button">Refresh</button>
               <button id="addRecord" class="btn btn-primary" type="button">Add hotel</button>
@@ -393,12 +398,13 @@
     </form>
   </dialog>
 
-  <dialog id="bookingDialog" aria-labelledby="bookingDialogHeading">
+  <dialog id="bookingDialog" class="staff-drawer" aria-labelledby="bookingDialogHeading">
     <h2 id="bookingDialogHeading">Booking details</h2>
     <p id="bookingDialogStatus" class="feedback-banner" role="status"></p>
     <div id="bookingDetailContent" hidden>
       <dl id="bookingDetailValues" class="report-values"></dl>
       <div id="admin-booking-finance"></div>
+      <a id="admin-booking-payment" class="btn btn-primary" href="payments.html">Open payment workspace</a>
       <h3>Status history</h3>
       <ol id="bookingHistory" class="booking-history"></ol>
     </div>

@@ -5,26 +5,44 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Payments · Hotel Management</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme-v2.css">
   <link rel="stylesheet" href="reception.css">
+  <link rel="stylesheet" href="staff-v2.css">
   <script defer src="i18n-dictionary.js"></script>
   <script defer src="i18n.js"></script>
+  <script defer src="runtime-config.js"></script>
   <script defer src="auth.js"></script>
+  <script defer src="staff-v2.js"></script>
   <script defer src="finance.js"></script>
   <script defer src="payments.js"></script>
 </head>
-<body class="reception-page">
-  <main class="reception-main">
-    <header class="reception-header">
-      <h1>Payments</h1>
-      <div class="reception-actions">
-        <a class="reception-button" id="payments-home" href="index.html">Sign in</a>
-        <button class="reception-button" id="payments-logout" type="button" hidden>Sign out</button>
+<body class="reception-page staff-page payments-page">
+  <div class="staff-shell">
+    <a class="v2-skip" href="#staff-main">Skip to content</a>
+    <aside class="staff-sidebar">
+      <div class="staff-brand">
+        <span class="staff-brand-mark" aria-hidden="true">H</span>
+        <div><strong>Hotel Booking System</strong><small>Payments</small></div>
+        <button type="button" class="staff-menu-toggle" data-staff-menu aria-controls="payments-nav" aria-expanded="false" aria-label="Staff menu"><span aria-hidden="true">☰</span> Menu</button>
       </div>
-    </header>
-    <p id="payments-access" role="status"></p>
-    <div id="payments-workspace" hidden>
-      <section class="panel panel-body">
-        <h2>Payment records</h2>
+      <nav class="staff-nav" id="payments-nav" aria-label="Staff menu" data-staff-shared-nav>
+
+      </nav>
+      <a class="staff-public-link" href="index.html" data-icon="website">Guest website</a>
+    </aside>
+    <main class="staff-main" id="staff-main">
+      <header class="staff-top">
+        <div class="staff-context"><span>Staff workspace</span><strong data-staff-section>Payments</strong></div>
+        <div class="staff-top-actions"><div class="staff-identity" data-staff-identity hidden><strong data-staff-name translate="no"></strong><small data-staff-role></small></div><div class="staff-language-slot" data-language-slot></div><button class="btn btn-secondary" id="payments-logout" type="button" hidden>Sign out</button></div>
+      </header>
+    <div class="staff-content">
+      <header class="staff-heading"><div><h1>Payments</h1><p>Staff record payments here. Any balance due can be settled after check-out.</p></div>
+        <a class="reception-button" id="payments-home" href="sign-in.html?mode=staff">Sign in</a>
+      </header>
+      <p id="payments-access" role="status"></p>
+    <div id="payments-workspace" class="staff-payments" hidden>
+      <section class="panel staff-panel staff-payment-records">
+        <header class="staff-panel-heading"><h2>Payment records</h2></header>
         <form id="payments-filter" class="reception-filters">
           <label>Booking ID <input name="bookingId" type="number" min="1" step="1"></label>
           <label>Status <select name="state">
@@ -49,14 +67,20 @@
           <button class="reception-button" id="payments-next" type="button" disabled>Next</button>
         </div>
       </section>
-      <section class="panel panel-body">
-        <h2>Record a payment</h2>
-        <p class="panel-desc">Staff record payments here. Any balance due can be settled after check-out.</p>
+      <section class="panel staff-panel staff-payment-booking">
+        <header class="staff-panel-heading"><h2>Record a payment</h2></header>
         <form id="payment-booking" class="reception-filters">
           <label>Booking ID <input type="number" name="bookingId" min="1" step="1" required></label>
           <button class="reception-button" type="submit">Find booking</button>
         </form>
-        <div id="payment-finance"></div>
+        <div id="payment-finance">
+          <p id="payment-booking-placeholder" class="staff-empty">Choose a booking to view its balance and transaction history.</p>
+          <dl id="payment-summary" data-testid="staff-payment-summary" class="staff-payment-summary" hidden></dl>
+          <details id="payment-ledger-panel" hidden>
+            <summary>Booking payment details</summary>
+            <div id="payment-ledger"></div>
+          </details>
+        </div>
         <form id="payment-create" class="reception-filters" hidden>
           <label>Amount <input name="amount" type="number" min="0.01" step="0.01" required></label>
           <label>Method <select name="method"><option value="CASH">Cash</option><option value="CARD">Card</option><option value="TRANSFER">Transfer</option></select></label>
@@ -70,6 +94,8 @@
         <p id="payment-message" role="status"></p>
       </section>
     </div>
-  </main>
+      </div>
+    </main>
+  </div>
 </body>
 </html>

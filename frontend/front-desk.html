@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hotel PMS — Front-Desk Operations</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme-v2.css">
+  <link rel="stylesheet" href="staff-v2.css">
+  <script src="i18n-dictionary.js" defer></script>
+  <script src="i18n.js" defer></script>
+  <script src="runtime-config.js" defer></script>
+  <script src="auth.js" defer></script>
+  <script src="staff-v2.js" defer></script>
+  <script src="finance.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="public-reviews.js" defer></script>
+</head>
+<body class="staff-page front-desk-page">
+  <div id="authScreen" class="auth-screen" hidden>
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="auth-logo" aria-hidden="true">H</div>
+        <h1 class="auth-title">Grand Almaty PMS</h1>
+        <p class="auth-sub">Hotel Booking System</p>
+      </div>
+      <div class="auth-tabs">
+        <button type="button" id="tabLoginBtn" class="auth-tab active" data-auth-tab="login" aria-pressed="true">Sign in</button>
+        <button type="button" id="tabRegisterBtn" class="auth-tab" data-auth-tab="staff" aria-pressed="false">Staff display name</button>
+      </div>
+      <form id="operatorLoginForm" class="auth-form" data-auth-form="login">
+        <div class="field-group">
+          <label for="loginUsername">Username</label>
+          <input type="text" id="loginUsername" name="username" autocomplete="username" required>
+        </div>
+        <div class="field-group">
+          <label for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" name="password" autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Sign In to Portal</button>
+      </form>
+      <form id="operatorRegisterForm" class="auth-form" data-auth-form="staff" hidden>
+        <div class="field-group">
+          <label for="regOpFullName">Display name</label>
+          <input type="text" id="regOpFullName" name="fullName" autocomplete="name" maxlength="60" required>
+        </div>
+        <div class="field-group">
+          <label for="regOpUsername">Username</label>
+          <input type="text" id="regOpUsername" name="username" autocomplete="username" required>
+        </div>
+        <div class="field-group">
+          <label for="regOpPassword">Password</label>
+          <input type="password" id="regOpPassword" name="password" autocomplete="current-password" required>
+        </div>
+        <p class="panel-desc">Sign in with your existing staff account to save a display name on this device.</p>
+        <button type="submit" class="btn btn-primary btn-full">Save name and sign in</button>
+      </form>
+
+      <div id="authMsg" role="status"></div>
+      <p class="auth-sub"><a href="index.html">Guest website</a></p>
+    </div>
+  </div>
+
+  <!-- Main Application Layout -->
+  <div id="appLayout" class="staff-shell" hidden>
+    <!-- Left Navigation Sidebar -->
+    <a class="v2-skip" href="#staff-main">Skip to content</a>
+    <aside class="staff-sidebar">
+      <div class="staff-brand">
+        <span class="staff-brand-mark" aria-hidden="true">H</span>
+        <div><strong>Hotel Booking System</strong><small>Front Desk</small></div>
+        <button type="button" class="staff-menu-toggle" data-staff-menu aria-controls="front-desk-nav" aria-expanded="false" aria-label="Staff menu"><span aria-hidden="true">☰</span> Menu</button>
+      </div>
+
+      <nav class="staff-nav" id="front-desk-nav" aria-label="Front Desk">
+        <a href="#checkin-section" data-tab="checkin" data-icon="arrivals" class="staff-nav-item nav-item active">Arrivals & Check-in</a>
+        <a href="#registration-section" data-tab="registration" data-icon="guests" class="staff-nav-item nav-item">Guest Registration</a>
+        <a href="#booking-section" data-tab="booking" data-icon="bookings" class="staff-nav-item nav-item">New Booking</a>
+        <a href="#checkout-section" data-tab="checkout" data-icon="departures" class="staff-nav-item nav-item">Departures &amp; Check-out</a>
+        <a href="#refunds-section" data-tab="refunds" data-icon="refunds" class="staff-nav-item nav-item">Billing & Refunds</a>
+        <a href="#reviews-section" data-tab="reviews" data-icon="reviews" class="staff-nav-item nav-item">Guest reviews</a>
+        <a href="reception.html" class="staff-nav-item nav-item" data-icon="calendar">Receptionist Panel</a>
+        <a href="admin.html" class="staff-nav-item nav-item" data-icon="admin">Administration</a>
+        <a href="payments.html" class="staff-nav-item nav-item" data-icon="payments">Payments</a>
+      </nav>
+
+      <a class="staff-public-link" href="index.html" data-icon="website">Guest website</a>
+    </aside>
+    <div class="staff-main">
+      <header class="staff-top">
+        <div class="staff-context"><span>Staff workspace</span><strong data-staff-section>Front Desk</strong></div>
+        <div class="staff-top-actions">
+          <div class="staff-identity"><strong id="currentOperatorName" translate="no"></strong><small id="currentOperatorRole"></small></div>
+          <div class="staff-language-slot" data-language-slot></div>
+          <button type="button" id="logoutBtn" class="btn btn-secondary">Sign out</button>
+        </div>
+      </header>
+      <main class="staff-content front-desk-content" id="staff-main">
+        <header class="staff-heading"><h1 id="pageTitle">Arrivals & Check-in</h1></header>
+        <!-- Section: Guest Registration -->
+        <section id="registration-section" class="panel" style="display: none;">
+          <div class="panel-header">
+            <div>
+              <h2>New Guest Registration</h2>
+              <p class="panel-desc">Create a guest profile for passport verification and reservations.</p>
+            </div>
+            <span class="badge-neutral">DB Sync</span>
+          </div>
+
+          <div class="panel-body">
+            <form id="registrationForm" class="reg-form-grid">
+              <div class="field-group">
+                <label for="regFirstName">First Name</label>
+                <input type="text" id="regFirstName" placeholder="e.g. Aruzhan" required />
+              </div>
+              <div class="field-group">
+                <label for="regLastName">Last Name</label>
+                <input type="text" id="regLastName" placeholder="e.g. Tanatar" required />
+              </div>
+              <div class="field-group">
+                <label for="regPassport">Passport / ID Number</label>
+                <input type="text" id="regPassport" placeholder="e.g. N12345678" maxlength="20" required />
+              </div>
+              <div class="field-group">
+                <label for="regPhone">Phone Number</label>
+                <input type="tel" id="regPhone" placeholder="+7 700 123 45 67" required />
+              </div>
+              <div class="full-row">
+                <button type="submit" id="regSubmitBtn" class="btn btn-primary">Register Guest</button>
+              </div>
+            </form>
+            <div id="registrationMsg"></div>
+
+            <div class="panel-subsection">
+              <h3>Personal Account Login</h3>
+              <p class="panel-desc">Give a registered guest a login for the personal account: bookings, cancellations, profile and reviews. The guest can change the password later.</p>
+              <form id="guestLoginForm" class="reg-form-grid">
+                <div class="field-group full-row">
+                  <label for="loginGuestPassport">Guest Passport</label>
+                  <input type="text" id="loginGuestPassport" placeholder="Passport of a registered guest" maxlength="20" autocomplete="off" required />
+                </div>
+                <div class="field-group">
+                  <label for="loginGuestUsername">Login</label>
+                  <input type="text" id="loginGuestUsername" placeholder="3–50 latin letters, digits . _ -" maxlength="50" autocomplete="off" required />
+                </div>
+                <div class="field-group">
+                  <label for="loginGuestPassword">Password</label>
+                  <input type="password" id="loginGuestPassword" placeholder="8+ characters, a letter and a digit" maxlength="72" autocomplete="new-password" required />
+                </div>
+                <div class="full-row">
+                  <button type="submit" id="guestLoginSubmitBtn" class="btn btn-primary">Create Login</button>
+                </div>
+              </form>
+              <div id="guestLoginMsg"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section: Create a Booking -->
+        <section id="booking-section" class="panel" style="display: none;">
+          <div class="panel-header">
+            <div>
+              <h2>Create a Booking</h2>
+              <p class="panel-desc">Enter the passport of a registered guest and the stay dates. Only rooms that are free for the whole stay are offered.</p>
+            </div>
+          </div>
+
+          <div class="panel-body">
+            <form id="bookingForm" class="grid-form booking-form">
+              <div class="field-group">
+                <label for="bookingGuestPassport">Guest Passport</label>
+                <input type="text" id="bookingGuestPassport" placeholder="Passport / ID number" maxlength="20" autocomplete="off" required />
+              </div>
+              <div class="field-group">
+                <label for="bookingExpectedArrival">Check-in (arrival)</label>
+                <input type="datetime-local" id="bookingExpectedArrival" required />
+              </div>
+              <div class="field-group">
+                <label for="bookingExpectedDeparture">Check-out (departure)</label>
+                <input type="datetime-local" id="bookingExpectedDeparture" required />
+              </div>
+              <div class="field-group">
+                <label for="bookingRoomType">Room type</label>
+                <select id="bookingRoomType">
+                  <option value="">Any type</option>
+                  <option value="SINGLE">Single</option>
+                  <option value="DOUBLE">Double</option>
+                  <option value="TWIN">Twin</option>
+                  <option value="TRIPLE">Triple</option>
+                  <option value="FAMILY">Family</option>
+                  <option value="SUITE">Suite</option>
+                  <option value="DELUXE">Deluxe</option>
+                  <option value="PRESIDENTIAL">Presidential</option>
+                </select>
+              </div>
+              <div class="field-group span-2">
+                <label for="bookingRoomId">Free room for these dates</label>
+                <select id="bookingRoomId" required>
+                  <option value="">Choose check-in and check-out dates first</option>
+                </select>
+              </div>
+              <div class="field-action">
+                <button type="submit" class="btn btn-primary">Create Booking</button>
+              </div>
+            </form>
+            <div id="bookingSummary" class="booking-summary"></div>
+            <div id="bookingMsg"></div>
+          </div>
+
+          <!-- Manage an existing booking: extend the stay or cancel it -->
+          <div class="panel-header">
+            <div>
+              <h2>Manage a Booking</h2>
+              <p class="panel-desc">Look up a booking, extend the stay to a later check-out (only if the room is free for the extra nights, max 30 nights in total) or cancel it.</p>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="grid-form booking-form">
+              <div class="field-group">
+                <label for="manageBookingId">Booking ID</label>
+                <input type="number" id="manageBookingId" placeholder="42" min="1" />
+              </div>
+              <div class="field-group">
+                <label for="extendDeparture">New check-out (for extension)</label>
+                <input type="datetime-local" id="extendDeparture" />
+              </div>
+              <div class="field-action">
+                <button type="button" id="manageLookupBtn" class="btn">Look up</button>
+                <button type="button" id="manageExtendBtn" class="btn btn-primary">Extend stay</button>
+                <button type="button" id="manageCancelBtn" class="btn btn-danger">Cancel booking</button>
+              </div>
+            </div>
+            <div id="manageBookingMsg"></div>
+            <div id="manageFinance"></div>
+            <a href="payments.html" id="managePayments" class="btn" hidden>Payments</a>
+          </div>
+        </section>
+
+        <!-- Section 1: Passport Verification -->
+        <section id="checkin-section" class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Guest Identity Verification</h2>
+              <p class="panel-desc">Validate guest passport format and check database registration before keycard encoding.</p>
+            </div>
+          </div>
+
+          <div class="panel-body">
+            <div class="inline-form">
+              <div class="field-group">
+                <label for="passportInput">Passport / ID Number</label>
+                <input type="text" id="passportInput" placeholder="e.g. N12345678" autocomplete="off" />
+              </div>
+              <button id="validateBtn" class="btn btn-primary">Verify Guest</button>
+            </div>
+            <div id="validationMsg"></div>
+          </div>
+        </section>
+
+        <!-- Section 2: Priority Queue with Filter -->
+        <section id="priority-queue-section" class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Early Arrival Priority Queue</h2>
+              <p class="panel-desc">Confirmed reservations matched with inspected and cleaned rooms ready for immediate check-in.</p>
+            </div>
+            <span class="badge-neutral">Auto-Matched</span>
+          </div>
+
+          <div class="filter-toolbar">
+            <div class="filter-controls" style="max-width: 100%; width: 100%;">
+              <input type="text" id="queueSearchInput" placeholder="Filter queue by guest name, booking # or room number..." />
+            </div>
+          </div>
+
+          <p id="arrivalQueueFeedback" class="feedback-banner" role="status"></p>
+          <div class="table-container">
+            <table id="queueTable">
+              <thead>
+                <tr>
+                  <th>Booking Ref</th>
+                  <th>Guest Full Name</th>
+                  <th>Assigned Room</th>
+                  <th>ETA</th>
+                  <th>Room State</th>
+                  <th class="text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="queueTbody">
+                <!-- Populated by app.js -->
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Section 3: Refund Processing with Filter -->
+        <section id="refunds-section" class="panel" style="display: none;">
+          <div class="panel-header">
+            <div>
+              <h2>Cancellation & Refund Processing</h2>
+              <p class="panel-desc">Refunds follow the cancellation rules: cancelled 7+ days before arrival — 100%, 3–6 days — 50%, less than 3 days — no refund. One refund per cancelled booking; the amount is calculated by the server.</p>
+            </div>
+          </div>
+
+          <div class="panel-body border-bottom">
+            <form id="refundForm" class="grid-form">
+              <div class="field-group">
+                <label for="refundBookingId">Booking ID</label>
+                <input type="number" id="refundBookingId" placeholder="101" required />
+              </div>
+              <div class="field-group">
+                <label for="refundAmount">Refund by the rules (USD)</label>
+                <input type="number" id="refundAmount" placeholder="Calculated" step="0.01" readonly />
+              </div>
+              <div class="field-group span-2">
+                <label for="refundReason">Reason for Refund</label>
+                <input type="text" id="refundReason" placeholder="Flight cancellation / Change of plans" />
+              </div>
+              <div class="field-action">
+                <button type="button" id="refundQuoteBtn" class="btn">Calculate</button>
+                <button type="submit" id="refundSubmitBtn" class="btn btn-danger">Issue Refund</button>
+              </div>
+            </form>
+            <div id="refundMsg"></div>
+          </div>
+
+          <div class="filter-toolbar">
+            <div class="filter-controls" style="max-width: 100%; width: 100%;">
+              <input type="text" id="refundSearchInput" placeholder="Search refunds by Booking ID or reason..." />
+            </div>
+          </div>
+
+          <div class="table-container">
+            <table id="refundsTable">
+              <thead>
+                <tr>
+                  <th>Refund ID</th>
+                  <th>Booking Ref</th>
+                  <th>Amount</th>
+                  <th>Reason</th>
+                  <th>Status</th>
+                  <th class="text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="refundsTbody">
+                <!-- Populated by app.js -->
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Section 4: Departures & Check-out -->
+        <section id="checkout-section" class="panel" style="display: none;">
+          <div class="panel-header">
+            <div>
+              <h2>In-House Guests & Check-out</h2>
+              <p class="panel-desc">Guests who are checked in. Check-out frees the room, sends it to housekeeping as Dirty and deactivates the guest's keycards.</p>
+            </div>
+            <button id="refreshCheckoutsBtn" class="btn badge-neutral" type="button">Refresh</button>
+          </div>
+
+          <div class="panel-body border-bottom">
+            <div id="checkoutMsg" class="feedback-banner"></div>
+          </div>
+
+          <div class="table-container">
+            <table id="checkoutTable">
+              <thead>
+                <tr>
+                  <th>Booking Ref</th>
+                  <th>Guest</th>
+                  <th>Room</th>
+                  <th>Arrival</th>
+                  <th>Departure</th>
+                  <th>Nights</th>
+                  <th>Total</th>
+                  <th class="text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="checkoutTbody">
+                <!-- Populated by app.js -->
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="reviews-section" class="panel" style="display: none;" data-public-reviews></section>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

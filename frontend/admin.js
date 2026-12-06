@@ -164,6 +164,10 @@ function showFeedback(target, message = '', tone = '') {
 }
 
 function showSignedIn(signedIn) {
+  if (!signedIn) {
+    hotelStaff.setAccount(null);
+    hotelStaff.setSection('Administration');
+  }
   element('signInPanel').hidden = signedIn;
   element('dashboard').hidden = !signedIn;
   element('adminNav').hidden = !signedIn;
@@ -180,6 +184,7 @@ function clearSession(message = '') {
   operationLoadId++;
   clearTimeout(operationSearchTimer);
   operationRecords = [];
+  for (const section of Object.keys(operationTables)) hotelStaff.remember('admin-' + section, null);
   operationRows.replaceChildren();
   operationSearch.value = '';
   operationStatus.replaceChildren();
@@ -242,13 +247,14 @@ signInForm.addEventListener('submit', async event => {
     const candidate = { username: usernameInput.value.trim(), password: passwordInput.value };
     await hotelAuth.authenticate(candidate.username, candidate.password);
     hotels = await request('/hotels', {}, candidate);
+    hotelStaff.setAccount(await hotelAuth.getAccount(candidate));
     await loadReportingZone();
     credentials = candidate;
     hotelAuth.setCredentials(candidate);
     signInForm.reset();
     showSignedIn(true);
     render();
-    showSection(true);
+    showInitialSection(true);
   } catch (error) {
     if (!credentials) hotelAuth.clearCredentials();
     showFeedback(signInFeedback, error.message, 'error');
@@ -267,6 +273,17 @@ function currentSection() {
     ? section : 'dashboard';
 }
 
+function showInitialSection(moveFocus = false) {
+  const id = hotelStaff.selectedBooking();
+  if (id && !['bookings', 'booking-archive'].includes(currentSection())) {
+    const url = new URL(location.href);
+    url.hash = 'bookings';
+    history.replaceState(history.state, '', url);
+  }
+  showSection(moveFocus);
+  if (id) openBookingDetails(id);
+}
+
 function showSection(moveFocus = false) {
   const section = currentSection();
   const table = operationTables[section];
@@ -280,6 +297,20 @@ function showSection(moveFocus = false) {
   refreshData.hidden = section === 'reports';
   const heading = element('dashboardHeading');
   heading.textContent = table?.title ?? { hotels: 'Hotels', reviews: 'Reviews', dashboard: 'Dashboard', reports: 'Reports' }[section];
+  hotelStaff.setSection(heading.textContent);
+  const summaries = {
+    dashboard: 'Monitor room inventory, booking activity and guest feedback.',
+    hotels: 'Manage properties in the guest catalogue.',
+    rooms: 'Manage room types, readiness and nightly rates.',
+    guests: 'Find guest profiles and contact details.',
+    bookings: 'Find current stays and review their details.',
+    'booking-archive': 'Review archived stays and booking history.',
+    reviews: 'Review and moderate guest feedback.',
+    refunds: 'Review recorded refunds and their status.',
+    keycards: 'Review issued keycards and access status.',
+    reports: 'Preview, export or print hotel reports.'
+  };
+  element('admin-section-summary').textContent = summaries[section] || '';
   const addLabel = { hotels: 'Add hotel', reviews: 'Add review', rooms: 'Add room' }[section];
   addRecord.hidden = !addLabel;
   addRecord.textContent = addLabel ?? '';
@@ -396,20 +427,25 @@ function configureOperationTable(table) {
   element('operationStatusField').hidden = !table.statusKey;
   element('operationHotelField').hidden = !table.serverPaged;
   operationHotel.closest('.operation-filters').classList.toggle('has-hotel', Boolean(table.serverPaged));
-  setHotelOptions(operationHotel, 'All hotels', '');
+  const saved = hotelStaff.remember('admin-' + currentSection()) || {};
+  setHotelOptions(operationHotel, 'All hotels', saved.hotel || '');
   const statusColumn = table.columns.find(([, key]) => key === table.statusKey);
   element('operationStatusLabel').textContent = statusColumn?.[0] ?? 'Status';
   const headings = table.columns.map(([label]) => label);
   if (table.actions) headings.push('Actions');
   setColumnHeadings(element('operationColumns'), headings);
-  operationSearch.value = '';
+  operationSearch.value = saved.search || '';
   operationStatus.replaceChildren(new Option('All statuses', ''));
-  if (table.serverPaged) operationStatus.append(...bookingStates.map(state => new Option(displayStatus(state), state)));
-  operationPage = 1;
+  if (table.serverPaged) {
+    operationStatus.append(...bookingStates.map(state => new Option(displayStatus(state), state)));
+    operationStatus.value = bookingStates.includes(saved.status) ? saved.status : '';
+  }
+  operationPage = Number.isSafeInteger(saved.page) && saved.page > 0 ? saved.page : 1;
 }
 
 function updateOperationStatus(table) {
-  const selected = operationStatus.value;
+  const saved = hotelStaff.remember('admin-' + currentSection());
+  const selected = operationStatus.value || saved?.status || '';
   operationStatus.replaceChildren(new Option('All statuses', ''));
   if (!table.statusKey) return;
 
@@ -518,8 +554,16 @@ function renderOperationRecords() {
   nextPage.disabled = operationPage === pages;
 }
 
+function saveOperationView() {
+  hotelStaff.remember('admin-' + currentSection(), {
+    hotel: operationHotel.value, status: operationStatus.value,
+    search: operationSearch.value, page: operationPage
+  });
+}
+
 function applyOperationFilters(debounce = false) {
   operationPage = 1;
+  saveOperationView();
   clearTimeout(operationSearchTimer);
   if (currentSection() !== 'bookings') {
     renderOperationRecords();
@@ -532,6 +576,7 @@ function applyOperationFilters(debounce = false) {
 
 async function changeOperationPage(offset) {
   operationPage += offset;
+  saveOperationView();
   if (currentSection() === 'bookings') {
     await loadOperationRecords('bookings');
     if (currentSection() === 'bookings') element('operationTableRegion').focus();
@@ -794,10 +839,11 @@ async function restoreSession() {
   }
   try {
     hotels = await request('/hotels');
+    hotelStaff.setAccount(await hotelAuth.getAccount(credentials));
     await loadReportingZone();
     showSignedIn(true);
     render();
-    showSection();
+    showInitialSection();
   } catch (error) {
     clearSession(error.message);
   }

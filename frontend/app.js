@@ -72,6 +72,7 @@ function switchTab(tabName) {
   });
 
   document.getElementById('pageTitle').textContent = titles[tabName] || titles.checkin;
+  hotelStaff.setSection(titles[tabName] || titles.checkin);
   if (tabName === 'checkout') loadCheckouts();
   if (tabName === 'reviews') window.dispatchEvent(new Event('hotel-reviews-open'));
 }
@@ -112,7 +113,7 @@ if (registrationForm) {
 
       if (response.ok) {
         const created = await response.json();
-        regMsg.textContent = `✓ Guest ${created.firstName} ${created.lastName} (Passport: ${created.passportNum}) registered in Database!`;
+        regMsg.textContent = `✓ Guest ${created.firstName} ${created.lastName} (Passport: ${created.passportNum}) registered successfully.`;
         regMsg.className = 'msg success';
         registrationForm.reset();
         // The new guest can get a personal-account login right away
@@ -124,7 +125,7 @@ if (registrationForm) {
         regMsg.className = 'msg error';
       }
     } catch (err) {
-      regMsg.textContent = '❌ Server connection error. Make sure Spring Boot is running on port 8080.';
+      regMsg.textContent = '❌ Could not connect. Try again.';
       regMsg.className = 'msg error';
     } finally {
       btn.disabled = false;
@@ -162,7 +163,7 @@ if (guestLoginForm) {
         msg.className = 'msg error';
       }
     } catch (err) {
-      msg.textContent = '❌ Server connection error. Make sure Spring Boot is running on port 8080.';
+      msg.textContent = '❌ Could not connect. Try again.';
       msg.className = 'msg error';
     } finally {
       btn.disabled = false;
@@ -405,29 +406,30 @@ async function loadPriorityQueue() {
     console.warn('Backend offline:', err);
   }
 
-  tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#b91c1c;">Backend unavailable. Start Spring Boot on port 8080.</td></tr>';
+  const row = tbody.insertRow();
+  const cell = row.insertCell();
+  cell.colSpan = 6;
+  cell.textContent = 'Could not load the arrival queue. Try again.';
 }
 
 // 4. Автоматическое заселение
 async function autoAssign(bookingId, roomNumber) {
   const fallback = 'Could not complete check-in.';
+  const notice = document.getElementById('arrivalQueueFeedback');
   try {
-    const response = await hotelAuth.fetch(`${API_BASE_URL}/bookings/${bookingId}/check-in`, {
-      method: 'POST'
-    });
-
+    const response = await hotelAuth.fetch(`${API_BASE_URL}/bookings/${bookingId}/check-in`, { method: 'POST' });
     if (response.ok) {
-      alert(hotelI18n.t('Booking #{booking} checked into room {room}.', { booking: bookingId, room: roomNumber }));
+      notice.textContent = hotelI18n.t('Booking #{booking} checked into room {room}.', { booking: bookingId, room: roomNumber });
+      notice.className = 'feedback-banner success';
       loadPriorityQueue();
       return;
     }
-    alert(await readError(response, fallback));
+    notice.textContent = await readError(response, fallback);
     if (response.status === 409) loadPriorityQueue();
-    return;
-  } catch (err) {
-    console.warn('Check-in error:', err);
+  } catch {
+    notice.textContent = fallback;
   }
-  alert(hotelI18n.t(fallback));
+  notice.className = 'feedback-banner error';
 }
 
 // 5. Проверка паспорта по таблице guests в БД
@@ -576,7 +578,7 @@ async function loadRefundQuote() {
     refundMsg.className = `feedback-banner ${quote.eligible ? 'success' : 'error'}`;
     return quote;
   } catch (err) {
-    refundMsg.textContent = '❌ Server connection error. Check Spring Boot on port 8080.';
+    refundMsg.textContent = '❌ Could not connect. Try again.';
     refundMsg.className = 'feedback-banner error';
     return null;
   }
@@ -594,18 +596,16 @@ if (refundForm) {
     const refundMsg = document.getElementById('refundMsg');
     const btn = document.getElementById('refundSubmitBtn');
 
-    const quote = await loadRefundQuote();
-    if (!quote) return;
-    if (!quote.eligible) return;
-    if (!confirm(hotelI18n.t('Record refund of {amount} for booking #{id}?', {
-      amount: moneyFormat.format(quote.refundAmount), id: bookingId
-    }))) {
-      return;
-    }
-
+    if (btn.disabled) return;
     btn.disabled = true;
-    btn.textContent = 'Saving...';
     try {
+      const quote = await loadRefundQuote();
+      if (!quote?.eligible) return;
+      const details = hotelI18n.t('Record refund of {amount} for booking #{id}?', {
+        amount: moneyFormat.format(quote.refundAmount), id: bookingId
+      });
+      if (!await hotelStaff.confirm('Confirm refund', details, 'Issue Refund', { danger: true })) return;
+      btn.textContent = 'Saving...';
       const response = await hotelAuth.fetch(`${API_BASE_URL}/bookings/${bookingId}/refund`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -625,7 +625,7 @@ if (refundForm) {
         refundMsg.className = 'feedback-banner error';
       }
     } catch (err) {
-      refundMsg.textContent = '❌ Server connection error. Check Spring Boot on port 8080.';
+      refundMsg.textContent = '❌ Could not connect. Try again.';
       refundMsg.className = 'feedback-banner error';
     } finally {
       btn.disabled = false;
@@ -655,7 +655,8 @@ function describeBooking(b) {
 
 function showBookingFinance(id) {
   const link = document.getElementById('managePayments');
-  link.href = `payments.html?bookingId=${id}`;
+  hotelStaff.setBooking(id);
+  link.href = hotelStaff.paymentLink(id);
   link.hidden = false;
   return hotelFinance.load(`/bookings/${id}/finance`, document.getElementById('manageFinance'));
 }
@@ -705,7 +706,8 @@ async function extendBooking() {
 async function cancelBooking() {
   const id = manageBookingId();
   if (!id) return;
-  if (!confirm(hotelI18n.t('Cancel booking #{id}? The refund depends on how early it is cancelled.', { id }))) return;
+  const details = hotelI18n.t('Cancel booking #{id}? The refund depends on how early it is cancelled.', { id });
+  if (!await hotelStaff.confirm('Cancel booking?', details, 'Cancel booking', { danger: true })) return;
   try {
     const response = await hotelAuth.fetch(`${API_BASE_URL}/bookings/${id}/cancel`, { method: 'POST' });
     if (!response.ok) {
@@ -783,12 +785,13 @@ async function loadCheckouts() {
       cell.append(button);
     }
   } catch {
-    showState('Could not load checked-in guests. Check the backend connection.');
+    showState('Could not connect. Try again.');
   }
 }
 
 async function checkOutBooking(bookingId, roomLabel) {
-  if (!confirm(hotelI18n.t('Check out booking #{id} from room {room}?', { id: bookingId, room: roomLabel }))) return;
+  const details = hotelI18n.t('Check out booking #{id} from room {room}?', { id: bookingId, room: roomLabel });
+  if (!await hotelStaff.confirm('Confirm check-out', details, 'Check-out', { danger: true })) return;
   const message = document.getElementById('checkoutMsg');
   try {
     const response = await hotelAuth.fetch(`${API_BASE_URL}/bookings/${bookingId}/check-out`, { method: 'POST' });
@@ -809,9 +812,8 @@ if (refreshCheckoutsBtn) refreshCheckoutsBtn.addEventListener('click', loadCheck
 async function updateRefund(refundId, state) {
   const completed = state === 'COMPLETED';
   const prompt = completed ? 'Mark refund #{id} as completed?' : 'Mark refund #{id} as failed?';
-  if (!confirm(hotelI18n.t(prompt, { id: refundId }))) {
-    return;
-  }
+  if (!await hotelStaff.confirm('Confirm refund', hotelI18n.t(prompt, { id: refundId }),
+    completed ? 'Complete' : 'Mark failed', { danger: !completed })) return;
 
   const refundMsg = document.getElementById('refundMsg');
   try {
@@ -836,6 +838,12 @@ async function initializeFrontDesk() {
   loadBookingOptions();
   loadPriorityQueue();
   loadRefunds();
+  const selected = hotelStaff.selectedBooking();
+  if (selected) {
+    switchTab('booking');
+    document.getElementById('manageBookingId').value = selected;
+    lookUpBooking();
+  }
 }
 
 window.addEventListener('hotel-authenticated', initializeFrontDesk);

@@ -5,26 +5,44 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Housekeeping · Hotel Booking System</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme-v2.css">
   <link rel="stylesheet" href="role-pages.css">
+  <link rel="stylesheet" href="staff-v2.css">
   <script defer src="i18n-dictionary.js"></script>
   <script defer src="i18n.js"></script>
+  <script defer src="runtime-config.js"></script>
   <script defer src="auth.js"></script>
+  <script defer src="staff-v2.js"></script>
   <script defer src="housekeeping.js"></script>
 </head>
-<body class="role-page">
-  <header class="role-header">
-    <a href="housekeeping.html" class="role-brand">Housekeeping</a>
-    <button type="button" class="btn btn-secondary" id="housekeeping-logout" hidden>Sign out</button>
-  </header>
-  <main class="role-main">
-    <p id="housekeeping-access" role="status">Loading rooms…</p>
+<body class="staff-page housekeeping-page">
+  <div class="staff-shell">
+    <a class="v2-skip" href="#staff-main">Skip to content</a>
+    <aside class="staff-sidebar">
+      <div class="staff-brand">
+        <span class="staff-brand-mark" aria-hidden="true">H</span>
+        <div><strong>Hotel Booking System</strong><small>Housekeeping</small></div>
+        <button type="button" class="staff-menu-toggle" data-staff-menu aria-controls="housekeeping-nav" aria-expanded="false" aria-label="Staff menu"><span aria-hidden="true">☰</span> Menu</button>
+      </div>
+      <nav class="staff-nav" id="housekeeping-nav" aria-label="Staff menu" data-staff-shared-nav>
+
+      </nav>
+      <a class="staff-public-link" href="index.html" data-icon="website">Guest website</a>
+    </aside>
+    <main class="staff-main" id="staff-main">
+      <header class="staff-top">
+        <div class="staff-context"><span>Staff workspace</span><strong data-staff-section>Housekeeping</strong></div>
+        <div class="staff-top-actions"><div class="staff-identity" data-staff-identity hidden><strong data-staff-name translate="no"></strong><small data-staff-role></small></div><div class="staff-language-slot" data-language-slot></div><button type="button" class="btn btn-secondary" id="housekeeping-logout" hidden>Sign out</button></div>
+      </header>
+    <div class="staff-content">
+      <p id="housekeeping-access" role="status">Loading rooms…</p>
     <div id="housekeeping-app" hidden>
-      <section class="role-intro">
+      <header class="staff-heading"><div>
         <h1>Room cleaning</h1>
-        <p>Find rooms and update their cleaning state.</p>
-      </section>
-      <section class="role-card" aria-labelledby="housekeeping-rooms-heading">
-        <h2 id="housekeeping-rooms-heading">Rooms</h2>
+        <p>Search rooms by hotel or readiness and update their cleaning state.</p>
+      </div></header>
+      <section class="panel staff-panel staff-cleaning-board" aria-labelledby="housekeeping-rooms-heading">
+        <header class="staff-panel-heading"><h2 id="housekeeping-rooms-heading">Room readiness</h2></header>
         <form id="housekeeping-filters" class="role-fields">
           <label>Hotel<select name="hotelId"><option value="">All hotels</option></select></label>
           <label>Cleaning state<select name="state">
@@ -33,10 +51,15 @@
           </select></label>
           <button type="submit" class="btn btn-primary">Apply filters</button>
         </form>
+        <p id="housekeeping-count-scope" class="staff-muted"></p>
+        <div id="housekeeping-summary" data-testid="staff-cleaning-counts" class="staff-cleaning-summary" aria-label="Cleaning summary"></div>
+        <h2 class="staff-room-list-heading">Room list</h2>
         <p id="housekeeping-message" class="role-status" role="status"></p>
-        <div id="housekeeping-rooms" class="role-list"></div>
+        <div id="housekeeping-rooms" class="staff-room-list"></div>
       </section>
     </div>
-  </main>
+      </div>
+    </main>
+  </div>
 </body>
 </html>

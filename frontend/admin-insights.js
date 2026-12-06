@@ -7,7 +7,7 @@ const reportTypes = {
   REFUNDS: { statuses: ['PENDING', 'COMPLETED', 'FAILED'], dates: 'Refund processing date' },
   REVIEWS: { statuses: ['PENDING', 'PUBLISHED', 'HIDDEN'], dates: 'Review creation date' }
 };
-const chartColors = ['#3644a5', '#24868b', '#5176b5', '#b65a3b', '#795c9b'];
+const chartColors = ['#1f5c50', '#55796a', '#ae8653', '#995f4b', '#606a83'];
 const countFormat = { format: hotelI18n.number };
 let dashboardRequest = 0;
 let reportRequest = 0;

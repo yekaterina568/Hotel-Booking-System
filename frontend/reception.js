@@ -171,6 +171,7 @@
     form.addEventListener('submit', event => {
       event.preventDefault();
       submit(Object.fromEntries(new FormData(form)));
+      rememberWorkspace();
     });
     container.append(form);
     return form;
@@ -315,6 +316,7 @@
       form.elements.through.value = through;
       form.elements.through.setCustomValidity('');
       for (const [mode, control] of modeButtons) control.setAttribute('aria-pressed', mode === calendarMode);
+      rememberWorkspace();
       return load();
     }
     if (!calendarStart) setMode('week', metadata.today);
@@ -475,7 +477,7 @@
   }
 
   function renderOperations(container, filters, section) {
-    let page = 1;
+    let page = filters.page ?? 1;
     const fields = [];
     let submitLabel = 'Apply filters';
     if (section === 'reservations' || section === 'guests') {
@@ -492,6 +494,7 @@
     filterForm(container, fields, filters, values => {
       Object.assign(filters, values);
       page = 1;
+      filters.page = page;
       refresh();
     }, submitLabel);
     if (section === 'guests') {
@@ -508,7 +511,12 @@
         : reservationTable(section === 'reservations' ? data.rows.map(reservation => ({ reservation })) : data.rows,
           'No ' + section + ' match these filters.');
       result.replaceChildren(rows);
-      if (data.hasNext || data.page > 1) result.append(pagination(data, nextPage => { page = nextPage; refresh(); }));
+      if (data.hasNext || data.page > 1) result.append(pagination(data, nextPage => {
+        page = nextPage;
+        filters.page = page;
+        rememberWorkspace();
+        refresh();
+      }));
     });
     refresh();
     return refresh;
@@ -579,6 +587,13 @@
     return refresh;
   }
 
+  function rememberWorkspace() {
+    hotelStaff.remember('reception', {
+      filters: Object.fromEntries(filtersBySection),
+      calendarMode, calendarStart, calendarEnd
+    });
+  }
+
   function navigate(moveFocus = false) {
     if (!metadata) return;
     const hash = location.hash.slice(1);
@@ -589,6 +604,7 @@
     }
     const [heading, subtitle] = sections[currentSection];
     byId('reception-heading').textContent = heading;
+    hotelStaff.setSection(heading);
     byId('reception-subtitle').textContent = subtitle;
     if (moveFocus) byId('reception-heading').focus();
     report(notice);
@@ -656,6 +672,9 @@
       controls.append(button(title, () => showAction(booking, action, title, description)));
     }
     if (readyToCheckIn === false) controls.append(element('p', 'The room must be cleaned before check-in.', 'reception-muted'));
+    const payment = element('a', 'Open payment workspace', 'reception-button');
+    payment.href = hotelStaff.paymentLink(booking.bookingId);
+    controls.append(payment);
     const finance = element('section', null, 'reception-finance');
     byId('reservation-detail-content').replaceChildren(info, controls, finance);
     window.hotelFinance.load(`/bookings/${booking.bookingId}/finance`, finance);
@@ -663,6 +682,7 @@
   }
 
   async function openDetail(id, initialAction) {
+    hotelStaff.setBooking(id);
     detailRequest?.abort();
     const controller = new AbortController();
     detailRequest = controller;
@@ -914,7 +934,10 @@
       });
     }
   }
-  detail.addEventListener('close', () => detailRequest?.abort());
+  detail.addEventListener('close', () => {
+    detailRequest?.abort();
+    hotelStaff.setBooking();
+  });
   create.addEventListener('close', () => {
     bookingRequest?.abort();
     guestRequest?.abort();
@@ -930,6 +953,7 @@
     calendarStart = null;
     calendarEnd = null;
     filtersBySection.clear();
+    hotelStaff.remember('reception', null);
     viewRequest?.abort();
     for (const dialog of [register, create, detail, guestAccount]) if (dialog.open) dialog.close();
     byId('reception-app').hidden = true;
@@ -945,6 +969,16 @@
       return;
     }
     metadata = await request('/reception/metadata');
+    hotelStaff.setAccount(account);
+    const saved = hotelStaff.remember('reception');
+    if (saved) {
+      for (const [section, filters] of Object.entries(saved.filters ?? {})) {
+        if (Object.hasOwn(sections, section)) filtersBySection.set(section, filters);
+      }
+      calendarMode = saved.calendarMode || 'week';
+      calendarStart = saved.calendarStart;
+      calendarEnd = saved.calendarEnd;
+    }
     byId('reception-username').textContent = account.username;
     byId('reception-username').translate = false;
     const admin = account.roles.includes('ADMIN');
@@ -953,6 +987,8 @@
     byId('reception-sign-in').hidden = true;
     byId('reception-app').hidden = false;
     navigate(true);
+    const booking = hotelStaff.selectedBooking();
+    if (booking) openDetail(booking);
   }
 
   const loginForm = byId('reception-login');
