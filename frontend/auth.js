@@ -73,10 +73,31 @@ function role(account) {
   return Object.keys(pagesByRole).find(role => account.roles.includes(role));
 }
 
-function redirect(account) {
+function localGuestReturn(value) {
+  if (!value || value.startsWith('//') || /[\\\u0000-\u001f\u007f]/u.test(value)) return null;
+  try {
+    const directory = new URL('.', location.href);
+    const target = new URL(value, directory);
+    const allowed = ['checkout.html', 'guest.html'].map(page => new URL(page, directory).pathname);
+    if (target.origin !== location.origin || !allowed.includes(target.pathname)) return null;
+    return target.pathname + target.search + target.hash;
+  } catch {
+    return null;
+  }
+}
+
+function signInLink(returnTo = '', mode = 'guest') {
+  const url = new URL('sign-in.html', location.href);
+  if (mode !== 'guest') url.searchParams.set('mode', mode);
+  const destination = localGuestReturn(returnTo);
+  if (destination) url.searchParams.set('returnTo', destination);
+  return url.pathname + url.search;
+}
+
+function redirect(account, returnTo) {
   const page = pagesByRole[role(account)];
   if (!page) throw new Error('This account has no assigned workspace.');
-  location.replace(page);
+  location.replace(role(account) === 'GUEST' ? localGuestReturn(returnTo) || page : page);
 }
 
 function logout() {
@@ -86,7 +107,7 @@ function logout() {
 
 window.hotelAuth = {
   getCredentials, setCredentials, clearCredentials, fetch: authenticatedFetch,
-  request, authenticate, getAccount, role, redirect, logout
+  request, authenticate, getAccount, role, redirect, logout, localGuestReturn, signInLink
 };
 
 const authScreen = document.getElementById('authScreen');

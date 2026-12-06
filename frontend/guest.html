@@ -4,112 +4,154 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Guest Account · Hotel Booking System</title>
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="role-pages.css">
+  <link rel="stylesheet" href="theme-v2.css">
+  <link rel="stylesheet" href="guest-site.css">
+  <link rel="stylesheet" href="account-v2.css">
+  <script defer src="runtime-config.js"></script>
   <script defer src="i18n-dictionary.js"></script>
   <script defer src="i18n.js"></script>
+  <script defer src="site-translations.js"></script>
   <script defer src="auth.js"></script>
+  <script defer src="site-shell.js"></script>
   <script defer src="finance.js"></script>
+  <script defer src="account-i18n.js"></script>
   <script defer src="guest.js"></script>
 </head>
-<body class="role-page">
-  <header class="role-header">
-    <a href="guest.html" class="role-brand">Guest Account</a>
-    <button type="button" class="btn btn-secondary" id="guest-logout" hidden>Sign out</button>
-  </header>
-  <main class="role-main">
-    <p id="guest-access" role="status">Loading your account…</p>
-    <div id="guest-app" hidden>
-      <section class="role-intro" aria-labelledby="guest-heading">
-        <h1 id="guest-heading">Your stays</h1>
-        <p id="guest-summary"></p>
-        <nav aria-label="Guest navigation" class="role-nav">
-          <a href="#guest-booking">Find a room</a>
-          <a href="#guest-stays">My bookings</a>
-          <a href="#guest-profile">Profile</a>
-          <a href="#guest-reviews">My reviews</a>
-          <a href="reviews.html">Guest reviews</a>
+<body class="site-shell v2-account" data-site-page="account">
+  <header data-site-header></header>
+  <main class="site-container v2-account-main" id="main-content">
+    <p id="guest-access" class="account-notice" role="status">Loading your account…</p>
+    <div id="guest-app" class="account-layout" hidden>
+      <aside class="account-rail">
+        <div class="account-identity">
+          <span id="guest-avatar" class="account-avatar" aria-hidden="true"></span>
+          <div><p>Guest Account</p><strong id="guest-name" translate="no"></strong></div>
+        </div>
+        <nav aria-label="Guest navigation">
+          <a href="guest.html" data-account-section="overview">Overview</a>
+          <a href="guest.html?section=bookings" data-account-section="bookings">My bookings</a>
+          <a href="guest.html?section=profile" data-account-section="profile">Profile</a>
+          <a href="guest.html?section=password" data-account-section="password">Change password</a>
+          <a href="guest.html?section=reviews" data-account-section="reviews">My reviews</a>
         </nav>
-      </section>
+        <button type="button" class="account-button quiet" id="guest-logout">Sign out</button>
+      </aside>
+      <div class="account-content">
+        <section data-account-view="overview" hidden>
+          <div class="account-page-head">
+            <div><h1 id="guest-heading">Your stays</h1><p id="guest-summary"></p></div>
+            <a href="hotels.html" class="account-button primary">Find a room</a>
+          </div>
+          <section class="account-feature" aria-labelledby="next-stay-heading">
+            <h2 id="next-stay-heading">Your next stay</h2>
+            <div id="guest-next-stay"></div>
+          </section>
+          <dl id="guest-metrics" class="account-metrics"></dl>
+        </section>
 
-      <section id="guest-booking" class="role-card" aria-labelledby="guest-book-heading">
-        <h2 id="guest-book-heading">Find a room</h2>
-        <form id="guest-search" class="role-fields">
-          <label>Hotel<select name="hotelId" required></select></label>
-          <label>Arrival<input name="from" type="date" required></label>
-          <label>Departure<input name="to" type="date" required></label>
-          <label>Room type<select name="roomType">
-            <option value="">All room types</option>
-            <option value="SINGLE">Single</option><option value="DOUBLE">Double</option>
-            <option value="TWIN">Twin</option><option value="TRIPLE">Triple</option>
-            <option value="FAMILY">Family</option><option value="SUITE">Suite</option>
-            <option value="DELUXE">Deluxe</option><option value="PRESIDENTIAL">Presidential</option>
-          </select></label>
-          <button class="btn btn-primary" type="submit">Search availability</button>
-        </form>
-        <p id="guest-book-message" class="role-status" role="status"></p>
-        <div id="guest-rooms" class="role-list"></div>
-      </section>
+        <section id="guest-stays" data-account-view="bookings" hidden>
+          <div class="account-page-head">
+            <div><h1>My bookings</h1><p>Find your upcoming, past and cancelled trips.</p></div>
+            <a href="hotels.html" class="account-button primary">Find a room</a>
+          </div>
+          <form class="account-list-tools" id="guest-booking-filters">
+            <label>Show bookings<select id="guest-scope" name="scope">
+              <option value="all">All bookings</option><option value="upcoming">Upcoming</option>
+              <option value="past">Past stays</option><option value="cancelled">Cancelled</option>
+            </select></label>
+          </form>
+          <p id="guest-stays-message" class="account-notice" role="status" hidden></p>
+          <div id="guest-stay-list" class="account-list"></div>
+          <nav id="guest-booking-pages" class="account-pagination" aria-label="Booking pages"></nav>
+        </section>
 
-      <section id="guest-stays" class="role-card" aria-labelledby="guest-stays-heading">
-        <h2 id="guest-stays-heading">My bookings</h2>
-        <label class="role-filter">Show bookings<select id="guest-scope">
-          <option value="all">All bookings</option><option value="upcoming">Upcoming</option>
-          <option value="past">Past stays</option><option value="cancelled">Cancelled</option>
-        </select></label>
-        <p id="guest-stays-message" class="role-status" role="status"></p>
-        <div id="guest-stay-list" class="role-list"></div>
-      </section>
+        <section id="guest-detail" data-account-view="booking" hidden>
+          <a class="account-back" id="booking-back" href="guest.html?section=bookings">← My bookings</a>
+          <div class="account-page-head"><div><h1 id="guest-detail-heading">Booking details</h1><p id="guest-detail-place" translate="no"></p></div>
+            <span id="guest-detail-status" class="account-status" hidden></span>
+          </div>
+          <p id="guest-detail-message" class="account-notice" role="status" hidden></p>
+          <div class="account-trip-grid">
+            <section class="account-card">
+              <h2>Stay details</h2>
+              <dl id="guest-detail-values" class="account-values"></dl>
+            </section>
+            <section class="account-card">
+              <h2>Payment summary</h2>
+              <dl id="guest-payment-summary" class="account-values"></dl>
+              <details id="guest-finance-section" hidden>
+                <summary>See payments and refunds</summary>
+                <div id="guest-finance"></div>
+              </details>
+            </section>
+          </div>
+          <section class="account-card" id="guest-history-section" hidden>
+            <details><summary>Booking history</summary><ol id="guest-history" class="account-timeline"></ol></details>
+          </section>
+          <section class="account-card" id="guest-cancel-section" hidden>
+            <h2>Need to cancel?</h2>
+            <p id="guest-cancel-preview"></p>
+            <p id="guest-cancel-rule" class="account-help"></p>
+            <button id="guest-cancel-open" type="button" class="account-button danger">Cancel booking</button>
+          </section>
+          <form id="guest-review-form" class="account-card account-form" hidden>
+            <h2>Leave a review</h2>
+            <label>Rating<select name="rating" required>
+              <option value="">Choose a rating</option><option value="5">5</option><option value="4">4</option>
+              <option value="3">3</option><option value="2">2</option><option value="1">1</option>
+            </select></label>
+            <label>Review text<textarea name="comment" maxlength="2000" rows="4" required></textarea></label>
+            <button class="account-button primary" type="submit">Submit for moderation</button>
+          </form>
+        </section>
 
-      <section id="guest-profile" class="role-card" aria-labelledby="guest-profile-heading">
-        <h2 id="guest-profile-heading">Profile</h2>
-        <p id="guest-profile-summary" class="role-muted"></p>
-        <form id="guest-profile-form" class="role-fields">
-          <label>First name<input name="firstName" maxlength="30" autocomplete="given-name" required></label>
-          <label>Last name<input name="lastName" maxlength="30" autocomplete="family-name" required></label>
-          <label>Phone number<input name="phoneNum" type="tel" autocomplete="tel" required></label>
-          <button class="btn btn-primary" type="submit">Save profile</button>
-        </form>
-        <p id="guest-profile-message" class="role-status" role="status"></p>
-        <h3>Change password</h3>
-        <form id="guest-password-form" class="role-fields">
-          <label>Current password<input name="currentPassword" type="password" autocomplete="current-password" required></label>
-          <label>New password<input name="newPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>
-          <button class="btn btn-primary" type="submit">Change password</button>
-        </form>
-        <p id="guest-password-message" class="role-status" role="status"></p>
-      </section>
+        <section data-account-view="profile" hidden>
+          <div class="account-page-head"><div><h1>Profile</h1><p>Update the contact details for your stays.</p></div></div>
+          <section class="account-card">
+            <p id="guest-profile-summary" class="account-help"></p>
+            <form id="guest-profile-form" class="account-form">
+              <div class="account-form-grid">
+                <label>First name<input name="firstName" maxlength="30" autocomplete="given-name" required></label>
+                <label>Last name<input name="lastName" maxlength="30" autocomplete="family-name" required></label>
+              </div>
+              <label>Phone number<input name="phoneNum" type="tel" autocomplete="tel" required></label>
+              <button class="account-button primary" type="submit">Save profile</button>
+            </form>
+            <p id="guest-profile-message" class="account-notice" role="status" hidden></p>
+          </section>
+        </section>
 
-      <section id="guest-reviews" class="role-card" aria-labelledby="guest-reviews-heading">
-        <h2 id="guest-reviews-heading">My reviews</h2>
-        <p>Open a completed booking to leave a review.</p>
-        <p id="guest-reviews-message" class="role-status" role="status"></p>
-        <div id="guest-review-list" class="role-list"></div>
-      </section>
+        <section data-account-view="password" hidden>
+          <div class="account-page-head"><div><h1>Change password</h1><p>Choose a new password for your guest account.</p></div></div>
+          <section class="account-card">
+            <form id="guest-password-form" class="account-form">
+              <label>Current password<input name="currentPassword" type="password" autocomplete="current-password" required></label>
+              <label>New password<input name="newPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>
+              <p class="account-help">Use at least 8 characters, including a letter and a digit.</p>
+              <button class="account-button primary" type="submit">Change password</button>
+            </form>
+            <p id="guest-password-message" class="account-notice" role="status" hidden></p>
+          </section>
+        </section>
+
+        <section data-account-view="reviews" hidden>
+          <div class="account-page-head"><div><h1>My reviews</h1><p>Share your experience after a completed stay.</p></div></div>
+          <div id="guest-awaiting-review" class="account-list"></div>
+          <p id="guest-reviews-message" class="account-notice" role="status" hidden></p>
+          <div id="guest-review-list" class="account-list"></div>
+        </section>
+      </div>
     </div>
   </main>
-
-  <dialog id="guest-detail" class="role-dialog" aria-labelledby="guest-detail-heading">
-    <header><h2 id="guest-detail-heading">Booking details</h2><button type="button" class="btn btn-secondary" data-close>Close</button></header>
-    <p id="guest-detail-message" class="role-status" role="status"></p>
-    <dl id="guest-detail-values" class="role-values"></dl>
-    <div id="guest-finance"></div>
-    <section id="guest-history-section" hidden><h3>Booking history</h3><ul id="guest-history"></ul></section>
-    <form id="guest-cancel-form" hidden>
-      <h3>Cancellation preview</h3>
-      <p id="guest-cancel-preview"></p>
-      <p id="guest-cancel-rule" class="role-muted"></p>
-      <p>Hotel staff record eligible refunds after cancellation.</p>
-      <button class="btn btn-danger" type="submit">Cancel booking</button>
-    </form>
-    <form id="guest-review-form" hidden>
-      <h3>Leave a review</h3>
-      <label>Rating<select name="rating" required>
-        <option value="">Choose a rating</option><option value="5">5</option><option value="4">4</option>
-        <option value="3">3</option><option value="2">2</option><option value="1">1</option>
-      </select></label>
-      <label>Review text<textarea name="comment" maxlength="2000" rows="4" required></textarea></label>
-      <button class="btn btn-primary" type="submit">Submit for moderation</button>
+  <footer data-site-footer></footer>
+  <dialog id="guest-cancel-dialog" class="account-dialog" aria-labelledby="cancel-dialog-heading">
+    <h2 id="cancel-dialog-heading">Cancel this booking?</h2>
+    <p id="cancel-dialog-copy"></p>
+    <p class="account-help">Hotel staff record eligible refunds after cancellation.</p>
+    <p id="cancel-dialog-error" class="account-notice" role="status" hidden></p>
+    <form id="guest-cancel-form" class="account-dialog-actions">
+      <button id="guest-cancel-dismiss" class="account-button quiet" type="button" autofocus>Keep booking</button>
+      <button id="guest-cancel-confirm" class="account-button danger" type="submit" disabled>Confirm cancellation</button>
     </form>
   </dialog>
 </body>

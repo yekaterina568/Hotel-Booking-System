@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Hotel Booking System</title>
+  <link rel="stylesheet" href="theme-v2.css">
+  <link rel="stylesheet" href="guest-site.css">
+  <link rel="stylesheet" href="account-v2.css">
+  <script defer src="runtime-config.js"></script>
+  <script defer src="i18n-dictionary.js"></script>
+  <script defer src="i18n.js"></script>
+  <script defer src="site-translations.js"></script>
+  <script defer src="auth.js"></script>
+  <script defer src="site-shell.js"></script>
+  <script defer src="account-i18n.js"></script>
+  <script defer src="sign-in.js"></script>
+</head>
+<body class="site-shell v2-account" data-site-page="sign-in">
+  <header data-site-header></header>
+  <main class="site-container v2-auth-main" id="main-content">
+    <section class="v2-auth-panel" aria-labelledby="auth-title">
+      <a href="index.html" class="account-back">← Back to the website</a>
+      <h1 id="auth-title">Sign in</h1>
+      <p id="auth-intro">Access your bookings and manage your stays.</p>
+      <p id="auth-resume" class="account-notice" hidden>Your room and dates are saved. Sign in to continue booking.</p>
+      <div id="auth-options" class="v2-auth-tabs" aria-label="Account options">
+        <button id="tabLoginBtn" type="button" data-auth-choice="guest" aria-pressed="true">Sign in</button>
+        <button id="guestRegisterTab" type="button" data-auth-choice="register" aria-pressed="false">Create an account</button>
+      </div>
+      <p id="authMsg" class="account-notice" role="status" hidden></p>
+      <form id="operatorLoginForm" class="account-form">
+        <label for="loginUsername">Username</label>
+        <input id="loginUsername" name="username" autocomplete="username" required>
+        <label for="loginPassword">Password</label>
+        <input id="loginPassword" name="password" type="password" autocomplete="current-password" required>
+        <button class="account-button primary" type="submit">Sign in</button>
+      </form>
+      <form id="guestAccountRegistration" class="account-form" hidden>
+        <div class="account-form-grid">
+          <label>First name<input name="firstName" maxlength="30" autocomplete="given-name" required></label>
+          <label>Last name<input name="lastName" maxlength="30" autocomplete="family-name" required></label>
+          <label>Passport number<input name="passportNum" maxlength="20" required></label>
+          <label>Phone number<input name="phoneNum" type="tel" autocomplete="tel" required></label>
+        </div>
+        <label for="signup-username">Username</label>
+        <input id="signup-username" name="username" minlength="3" maxlength="50" autocomplete="username" required>
+        <label for="signup-password">Password</label>
+        <input id="signup-password" name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" aria-describedby="password-rules" required>
+        <p class="account-help" id="password-rules">Use at least 8 characters, including a letter and a digit.</p>
+        <p class="account-help">If you have stayed with us before, ask reception to link your guest profile.</p>
+        <button class="account-button primary" type="submit">Create guest account</button>
+      </form>
+      <a id="auth-workspace-link" href="sign-in.html?mode=staff" class="account-text-link">Staff sign-in</a>
+    </section>
+    <figure class="v2-auth-art">
+      <img src="assets/hotel-editorial.webp" width="1500" height="1000" alt="">
+      <figcaption>Illustrative hotel interior</figcaption>
+    </figure>
+  </main>
+  <footer data-site-footer></footer>
+</body>
+</html>
