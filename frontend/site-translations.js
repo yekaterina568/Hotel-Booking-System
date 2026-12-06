@@ -89,6 +89,7 @@ hotelI18n.register({
   'Stay summary': 'Данные проживания',
   'Prices shown here are estimates until the booking is confirmed.': 'До подтверждения бронирования стоимость остаётся предварительной.',
   'Booking confirmed': 'Бронирование подтверждено',
+  'Booking cancelled': 'Бронирование отменено',
   'Booking {number} is in your account.': 'Бронирование {number} доступно в вашем личном кабинете.',
   'View booking details': 'Посмотреть детали бронирования',
   'Confirmed total': 'Подтверждённая стоимость',

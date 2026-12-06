@@ -78,7 +78,10 @@
   function saveAttempt(value) {
     attempt = value;
     if (!storageKey) return;
-    try { sessionStorage.setItem(storageKey, JSON.stringify(value)); }
+    try {
+      if (value) sessionStorage.setItem(storageKey, JSON.stringify(value));
+      else sessionStorage.removeItem(storageKey);
+    }
     catch { /* The current page still keeps the operation key for retries. */ }
   }
 
@@ -165,6 +168,9 @@
     layout.hidden = true;
     status.hidden = true;
     success.hidden = false;
+    const cancelled = receipt.stage === 'CANCELLED' || receipt.state === 'CANCELLED';
+    success.querySelector('h2').textContent = cancelled ? 'Booking cancelled' : 'Booking confirmed';
+    success.querySelector('.site-success-mark').hidden = cancelled;
     const id = receipt.bookingId;
     document.querySelector('[data-confirmed-reference]').textContent = hotelI18n.t('Booking {number} is in your account.', { number: '#' + id });
     document.querySelector('[data-confirmed-details]').replaceChildren(...details([
@@ -213,8 +219,9 @@
         message(status, 'Hotel not found.', 'error', backToHotel());
         return;
       }
-      const existingReceipt = positiveId(query.get('bookingId')) || positiveId(attempt?.bookingId);
+      const existingReceipt = positiveId(query.get('bookingId'));
       if (await resumeReceipt(existingReceipt)) return;
+      if (attempt?.bookingId) saveAttempt(null);
       const { inventory, error } = await inventoryResult;
       if (error) throw error;
       schedule = inventory;
