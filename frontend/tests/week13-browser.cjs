@@ -1,14 +1,22 @@
 const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
 const front = process.env.WEEK13_FRONTEND_URL || 'http://127.0.0.1:3000';
+const api = process.env.WEEK13_API_URL || 'http://localhost:8080/api';
 const evidence = process.env.WEEK13_EVIDENCE_DIR || path.resolve(__dirname, '../../docs/week13/evidence');
 const username = process.env.HOTEL_AUTH_USERNAME;
 const password = process.env.HOTEL_AUTH_PASSWORD;
 const viewport = { width: 1440, height: 1000 };
 const browserContext = { viewport, locale: 'en-US', timezoneId: 'Asia/Almaty' };
+
+async function newContext(browser, options) {
+  const context = await browser.newContext(options);
+  await context.addInitScript(url => { window.HOTEL_API_BASE_URL = url; }, api);
+  return context;
+}
 
 async function hasText(locator, expected) {
   await locator.filter({ hasText: expected }).first().waitFor({ state: 'visible' });
@@ -22,6 +30,12 @@ async function login(page, suppliedPassword) {
 
 function nav(page, label) {
   return page.getByRole('link', { name: label, exact: true });
+}
+
+async function openAdministration(page) {
+  await page.locator('#appLayout a[href="admin.html"]').click();
+  await page.waitForURL('**/admin.html');
+  await page.locator('#adminNav').waitFor();
 }
 
 async function screenshot(page, filename) {
@@ -46,7 +60,7 @@ async function main() {
   }
 
   try {
-    const context = await browser.newContext(browserContext);
+    const context = await newContext(browser, browserContext);
     const page = watch(await context.newPage());
     await page.goto(front + '/admin.html');
     await page.waitForFunction(() => typeof restoreSession === 'function');
@@ -105,7 +119,7 @@ async function main() {
     await page.getByRole('button', { name: 'Generate preview' }).click();
     await page.locator('#reportPreview').waitFor();
     const reports = await page.locator('#reportRows tr').allTextContents();
-    assert.ok(reports.length > 0 && reports.every(row => row.includes('Riverside') && row.includes('CANCELLED')));
+    assert.ok(reports.length > 0 && reports.every(row => row.includes('Riverside') && row.includes('Cancelled')));
     assert.ok(!(await page.locator('#reportColumns').innerText()).includes('Passport'));
     await screenshot(page, 'reports.png');
 
@@ -182,7 +196,7 @@ async function main() {
     console.log('PASS Guest registration rejected an invalid phone and a duplicate passport, and saved valid data.');
 
     await nav(page, 'New Booking').click();
-    await page.getByLabel('Guest Passport').fill(passport);
+    await page.locator('#bookingForm').getByLabel('Guest Passport', { exact: true }).fill(passport);
     await page.getByLabel('Check-in (arrival)').fill(dateAfter(9) + 'T14:00');
     await page.getByLabel('Check-out (departure)').fill(dateAfter(11) + 'T11:00');
     const available = page.getByLabel('Free room for these dates');
@@ -206,10 +220,11 @@ async function main() {
           expectedDeparture: booking.expectedDeparture
         })
       });
-      return { status: response.status, detail: (await response.json()).detail };
+      return { status: response.status, problem: await response.json() };
     }, bookingId);
     assert.equal(duplicate.status, 409);
-    assert.match(duplicate.detail, new RegExp('#' + bookingId));
+    assert.equal(duplicate.problem.code, 'ROOM_UNAVAILABLE');
+    assert.doesNotMatch(duplicate.problem.detail, new RegExp('#' + bookingId));
     await page.locator('#manageBookingId').fill(bookingId);
     await page.locator('#extendDeparture').fill(dateAfter(12) + 'T11:00');
     await page.getByRole('button', { name: 'Extend stay' }).click();
@@ -217,12 +232,29 @@ async function main() {
     await hasText(page.locator('#manageBookingMsg'), '$599.25');
     console.log('PASS Front-desk booking extension added a night, and an overlapping reservation returned HTTP 409.');
 
+    const paid = await page.evaluate(async ({ id, idempotencyKey }) => {
+      const recorded = await hotelAuth.fetch(API_BASE_URL + '/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bookingId: Number(id), amount: 599.25, method: 'CASH', idempotencyKey })
+      });
+      if (!recorded.ok) return recorded.status;
+      const payment = await recorded.json();
+      const completed = await hotelAuth.fetch(API_BASE_URL + '/payments/' + payment.paymentId + '/status', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ state: 'COMPLETED' })
+      });
+      return completed.status;
+    }, { id: bookingId, idempotencyKey: randomUUID() });
+    assert.equal(paid, 200, 'The refund fixture has a completed payment on the extended stay');
+
     await nav(page, 'Departures & Check-out').click();
     const checkout = page.getByRole('button', { name: 'Check-out', exact: true }).first();
     page.once('dialog', confirmation => confirmation.accept());
     await checkout.click();
     await hasText(page.locator('#checkoutMsg'), 'marked Dirty and keycards deactivated');
-    await nav(page, 'Administration').click();
+    await openAdministration(page);
     await nav(page, 'Bookings').click();
     await page.getByRole('searchbox', { name: 'Search bookings' }).fill(roomNumber);
     await page.locator('#operationStatus').selectOption('CONFIRMED');
@@ -241,13 +273,13 @@ async function main() {
     assert.equal(await page.locator('#refundAmount').inputValue(), '599.25');
     page.once('dialog', confirmation => confirmation.accept());
     await page.getByRole('button', { name: 'Issue Refund' }).click();
-    await hasText(page.locator('#refundMsg'), '$599.25 returned');
+    await hasText(page.locator('#refundMsg'), /Refund #\d+ recorded.*\$599\.25/);
     await page.locator('#refundBookingId').fill(bookingId);
     await page.getByRole('button', { name: 'Calculate' }).click();
-    await hasText(page.locator('#refundMsg'), 'возврат уже оформлен');
+    await hasText(page.locator('#refundMsg'), /refund already exists|refund has already been recorded/i);
     console.log('PASS Refund quote used the admin cancellation and extended price, and a second refund was ineligible.');
 
-    await nav(page, 'Administration').click();
+    await openAdministration(page);
     await nav(page, 'Bookings').click();
     await page.getByRole('searchbox', { name: 'Search bookings' }).fill(roomNumber);
     await page.locator('#operationStatus').selectOption('CANCELLED');
@@ -301,26 +333,27 @@ async function main() {
     await page.getByRole('heading', { name: 'Admin sign-in' }).waitFor();
     assert.equal(await page.locator('#adminNav').isVisible(), false);
 
-    const operatorContext = await browser.newContext(browserContext);
+    const operatorContext = await newContext(browser, browserContext);
     const operator = watch(await operatorContext.newPage());
     await operator.goto(front + '/index.html');
     await operator.locator('#tabRegisterBtn').click();
     await operator.locator('#regOpFullName').fill('Browser Operator');
     await operator.locator('#regOpUsername').fill(username);
-    await operator.locator('#regOpRole').selectOption('Receptionist');
     await operator.locator('#regOpPassword').fill('invalid-local-test-password');
-    await operator.getByRole('button', { name: 'Register & Enter Portal' }).click();
+    await operator.getByRole('button', { name: 'Save name and sign in' }).click();
     await hasText(operator.locator('#authMsg'), 'incorrect');
     await operator.locator('#regOpPassword').fill(password);
-    await operator.getByRole('button', { name: 'Register & Enter Portal' }).click();
+    await operator.getByRole('button', { name: 'Save name and sign in' }).click();
+    await operator.waitForURL('**/admin.html');
+    await nav(operator, '← Front desk').click();
     await hasText(operator.locator('#currentOperatorName'), 'Browser Operator');
-    await hasText(operator.locator('#currentOperatorRole'), 'Receptionist');
+    await hasText(operator.locator('#currentOperatorRole'), /Administrator|ADMIN/);
     await operator.reload();
     await hasText(operator.locator('#currentOperatorName'), 'Browser Operator');
     await operatorContext.close();
-    console.log('PASS Operator profile registration still requires system credentials and preserves the profile.');
+    console.log('PASS Staff display name requires system credentials and leaves the backend role authoritative.');
 
-    const mobileContext = await browser.newContext({ ...browserContext, viewport: { width: 390, height: 844 },
+    const mobileContext = await newContext(browser, { ...browserContext, viewport: { width: 390, height: 844 },
       deviceScaleFactor: 1, isMobile: true, hasTouch: true });
     const mobile = watch(await mobileContext.newPage());
     await mobile.goto(front + '/admin.html');

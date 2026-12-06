@@ -1,0 +1,38 @@
+PostgreSQL 17.11 on isolated loopback container
+Upgrade started from baseline 6a0e7f9a76fd04b5d1da2c6cda33ecf341fd2a90.
+All 15 previously applied Liquibase changeset checksums matched byte-for-byte after upgrade.
+   state    | stays | agreed_totals
+------------+-------+---------------
+ CHECKEDOUT |     1 |             0
+ CANCELLED  |     1 |             0
+(2 rows)
+
+ amount |   state   | missing_legacy_operation_key
+--------+-----------+------------------------------
+  71.35 | COMPLETED | t
+(1 row)
+
+ amount |   state   | legacy_refund_without_payment
+--------+-----------+-------------------------------
+  17.25 | COMPLETED | t
+(1 row)
+
+ changesets
+------------
+         18
+(1 row)
+
+            conname
+-------------------------------
+ chk_agreed_booking_price
+ excl_bookings_room_no_overlap
+(2 rows)
+
+
+Cancellation timestamp after upgrade (Asia/Almaty): 2026-01-01 10:00:00
+Original timestamp in the 008-era fixture: 2026-01-01 10:00:00 Asia/Almaty.
+
+Fresh exact-SHA database startup applied 18 changesets and passed Hibernate schema validation.
+Run:                         18
+Previously run:               0
+Started HotelBookingApplication in 15.52 seconds (process running for 16.031
