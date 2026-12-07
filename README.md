@@ -22,15 +22,18 @@ Reservations store the agreed rate. Staff can record partial payments and apply 
 
 ## Run locally
 
-Install JDK 26, Docker Compose, and a browser. The backend uses Spring Boot 4.1.2. Compose uses PostgreSQL 17. From the project root, create a local `.env` from `.env.example`, set local credentials, and launch the application.
+Install JDK 26, Docker Compose, and a browser. The backend uses Spring Boot 4.1.2. Compose uses PostgreSQL 17. Start in a fresh terminal with ports 3000 and 8080 available. Use this worktree's own `.env`. If you sourced the V2 preview file earlier, start a new terminal session to leave behind its port, credentials, database, and CORS settings. Copy `.env.example` to `.env` if you need a local file and set your credentials before starting.
 
 ```sh
-cp .env.example .env
-docker compose up -d
-set -a
-. ./.env
-set +a
-(cd backend && ./mvnw spring-boot:run)
+(
+  set -e
+  set -a
+  . ./.env
+  set +a
+  docker compose up -d
+  cd backend
+  ./mvnw spring-boot:run
+)
 ```
 
 Liquibase creates the schema, the Grand Almaty hotel and four sample rooms. Open the [hotel website](http://localhost:3000/) to browse the catalogue or sign in. The API listens on port 8080 and the website on port 3000.

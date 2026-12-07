@@ -20,26 +20,48 @@ Preliminary runs against a mutable build artifact and a Docker Desktop bind moun
 
 ## Reproduce
 
-Use the [dedicated preview](PREVIEW_GUIDE.md) and its synthetic credentials. Install Playwright and Chromium in the worktree.
+Start the [dedicated V2 preview](PREVIEW_GUIDE.md) and seed it before running browser checks. Run the commands below from the V2 worktree in a fresh terminal. Install Playwright and Chromium in the worktree. The subshell keeps the preview environment scoped to the checks.
 
 ~~~sh
 npm --prefix frontend install --no-save --package-lock=false playwright
 (cd frontend && npx playwright install chromium)
-export HOTEL_V2_STATE_DIR=/tmp/hotel-booking-frontend-v2
-. "$(./docs/frontend-v2/preview.sh env)"
-node frontend/tests/v2-api.cjs
-node frontend/tests/final-api.cjs
-node frontend/tests/final-browser.cjs
-node frontend/tests/v2-comparison.cjs
+(
+  set -e
+  export HOTEL_V2_STATE_DIR=/tmp/hotel-booking-frontend-v2
+  . "$(./docs/frontend-v2/preview.sh env)"
+  node frontend/tests/v2-api.cjs
+  node frontend/tests/final-api.cjs
+  node frontend/tests/final-browser.cjs
+  node frontend/tests/v2-comparison.cjs
+)
 ~~~
 
-Use dedicated week13_demo and week14_demo databases on the isolated PostgreSQL instance for the legacy browser regressions. Start separate copies of the packaged API on ports 8083 and 8084 with the V2 frontend origins and load the respective fixtures. Set WEEK13_FRONTEND_URL or WEEK14_FRONTEND_URL to http://127.0.0.1:3001, and WEEK13_API_URL or WEEK14_API_URL to the matching API URL including /api. Set each evidence directory to an ignored test output folder. [Week 13](../week13/DEMO_GUIDE.md) · [Week 14](../week14/DEMO_GUIDE.md)
+Use dedicated `week13_demo` and `week14_demo` databases on the isolated PostgreSQL instance for the legacy browser regressions. Start separate copies of the packaged API on ports 8083 and 8084 with the V2 frontend origins and load the respective fixtures. Give each API its own terminal or subshell for those exports. Set `WEEK13_FRONTEND_URL` or `WEEK14_FRONTEND_URL` to `http://127.0.0.1:3001`, and `WEEK13_API_URL` or `WEEK14_API_URL` to the matching API URL including `/api`. Set each evidence directory to an ignored test output folder. [Week 13](../week13/DEMO_GUIDE.md) · [Week 14](../week14/DEMO_GUIDE.md)
+
+### Maven verification
+
+Keep the V2 PostgreSQL container running. The command below creates `hotel_v2_test` in that isolated instance before running Maven. A repeat run reuses the database, and integration tests create their own schemas. The Spring application context and both integration JDBC URLs point to `hotel_v2_test`. The CORS tests use the application's default origins.
 
 ~~~sh
 (
-  unset HOTEL_FRONTEND_ORIGINS
-  export WEEK13_TEST_JDBC_URL="jdbc:postgresql://127.0.0.1:55427/hotel_v2_test"
+  set -e
+  export HOTEL_V2_STATE_DIR=/tmp/hotel-booking-frontend-v2
+  . "$(./docs/frontend-v2/preview.sh env)"
+  test "$HOTEL_DEMO_DB_CONTAINER" = hotel-booking-frontend-v2-db
+
+  docker exec -i "$HOTEL_DEMO_DB_CONTAINER" psql -X -v ON_ERROR_STOP=1 \
+    -U "$POSTGRES_USER" -d postgres <<'SQL'
+SELECT 'CREATE DATABASE hotel_v2_test'
+WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'hotel_v2_test')
+\gexec
+SQL
+
+  export POSTGRES_DB=hotel_v2_test
+  export WEEK13_TEST_JDBC_URL="jdbc:postgresql://127.0.0.1:${HOTEL_POSTGRES_PORT}/${POSTGRES_DB}"
   export WEEK14_TEST_JDBC_URL="$WEEK13_TEST_JDBC_URL"
-  (cd backend && ./mvnw -B verify)
+  export SPRING_DATASOURCE_URL="$WEEK13_TEST_JDBC_URL"
+  unset HOTEL_FRONTEND_ORIGINS SERVER_PORT SERVER_ADDRESS
+  cd backend
+  ./mvnw -B verify
 )
 ~~~
