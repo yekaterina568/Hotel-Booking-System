@@ -5,7 +5,8 @@
   const bookingForm = byId('payment-booking');
   const createForm = byId('payment-create');
   const rateForm = byId('payment-rate');
-  const financePanel = byId('payment-finance');
+  const financePanel = byId('payment-ledger');
+  const balanceSummary = byId('payment-summary');
   const feedback = byId('payment-message');
   const listMessage = byId('payments-list-message');
   const pageSize = 12;
@@ -48,7 +49,9 @@
     byId('payments-rows').replaceChildren(...data.map(payment => {
       const row = document.createElement('tr');
       const booking = document.createElement('td');
-      booking.append(button(`#${payment.bookingId}`, () => openBooking(payment.bookingId)));
+      const lookup = button(`#${payment.bookingId}`, () => openBooking(payment.bookingId, true, true));
+      lookup.className = 'staff-id-action';
+      booking.append(lookup);
       const actions = document.createElement('td');
       if (payment.state === 'PENDING') {
         const complete = button('Complete', () => changeState(payment, 'COMPLETED'));
@@ -57,10 +60,49 @@
         actions.append(complete, fail);
       }
       row.append(cell(`#${payment.paymentId}`), booking, cell(hotelI18n.money(payment.amount)),
-        cell(hotelI18n.status(payment.method)), cell(hotelI18n.status(payment.state)),
+        cell(hotelI18n.status(payment.method)), statusCell(payment.state),
         cell(hotelI18n.date(payment.createdAt, { dateStyle: 'medium', timeStyle: 'short' })), actions);
       return row;
     }));
+  }
+
+  function statusCell(state) {
+    const td = document.createElement('td');
+    const badge = document.createElement('span');
+    badge.className = 'staff-status';
+    badge.dataset.state = state;
+    badge.textContent = hotelI18n.status(state);
+    td.append(badge);
+    return td;
+  }
+
+  function saveView() {
+    const url = new URL(location.href);
+    if (bookingId) url.searchParams.set('bookingId', bookingId);
+    if (search.has('bookingId') || bookingId) url.searchParams.set('filterBookingId', search.get('bookingId') || '');
+    else url.searchParams.delete('filterBookingId');
+    if (search.has('state')) url.searchParams.set('state', search.get('state'));
+    else url.searchParams.delete('state');
+    if (page > 0) url.searchParams.set('page', page);
+    else url.searchParams.delete('page');
+    history.replaceState(history.state, '', url);
+  }
+
+  function showBalance(finance) {
+    balanceSummary.replaceChildren(...[
+      ['Agreed booking total', finance.bookingTotal], ['Completed payments', finance.completedPayments],
+      ['Completed refunds', finance.completedRefunds], ['Amount to settle', finance.balanceDue, 'staff-balance']
+    ].map(([title, value, className]) => {
+      const box = document.createElement('div');
+      if (className) box.className = className;
+      const heading = document.createElement('dt');
+      heading.textContent = title;
+      const amount = document.createElement('dd');
+      amount.textContent = value == null ? '—' : hotelI18n.money(value);
+      box.append(heading, amount);
+      return box;
+    }));
+    balanceSummary.hidden = false;
   }
 
   async function loadPayments(nextPage = page) {
@@ -75,29 +117,52 @@
       if (request !== listRequest) return;
       page = nextPage;
       result = response;
+      saveView();
       renderList();
     } catch (error) {
       if (request === listRequest) listMessage.textContent = error.message || t('Could not load payments.');
     }
   }
 
-  async function openBooking(id, clearFeedback = true) {
+  async function openBooking(id, clearFeedback = true, reveal = false) {
     const request = ++bookingRequest;
     bookingId = Number(id);
     bookingForm.elements.bookingId.value = bookingId;
     createForm.hidden = rateForm.hidden = true;
+    byId('payment-booking-placeholder').hidden = true;
+    balanceSummary.hidden = true;
+    byId('payment-ledger-panel').hidden = false;
     if (clearFeedback) feedback.textContent = '';
     const finance = await hotelFinance.load(`/bookings/${bookingId}/finance`, financePanel);
-    if (request !== bookingRequest || !finance) return;
+    if (request !== bookingRequest) return;
+    if (!finance) {
+      byId('payment-ledger-panel').open = true;
+      return;
+    }
+    saveView();
+    showBalance(finance);
     createForm.hidden = !finance.acceptsPayments;
     if (finance.acceptsPayments) createForm.elements.amount.max = finance.balanceDue;
     rateForm.hidden = accountRole !== 'ADMIN' || finance.priceStatus !== 'LEGACY_UNKNOWN';
+    if (reveal) {
+      bookingForm.elements.bookingId.focus();
+    }
   }
 
   async function changeState(payment, state) {
     const id = payment.paymentId;
     if (working.has(id)) return;
     working.add(id);
+    const failed = state === 'FAILED';
+    const title = failed ? 'Mark payment as failed?' : 'Confirm payment completion';
+    const confirmation = failed ? 'Mark the {amount} payment for booking #{id} as failed?' :
+      'Record {amount} as received for booking #{id}?';
+    const message = t(confirmation, { amount: hotelI18n.money(payment.amount), id: payment.bookingId });
+    const confirmed = await hotelStaff.confirm(title, message, failed ? 'Mark failed' : 'Complete', { danger: failed });
+    if (!confirmed) {
+      working.delete(id);
+      return;
+    }
     renderList();
     try {
       await hotelAuth.request(`/payments/${id}/status`, { method: 'PATCH', body: { state } });
@@ -179,30 +244,46 @@
   window.addEventListener('hotel-auth-required', hotelAuth.logout);
   byId('payments-logout').addEventListener('click', hotelAuth.logout);
 
+  function bookingOrigin(target) {
+    if (!target) return '';
+    try {
+      const url = new URL(target, location.href);
+      if (url.origin !== location.origin || url.username || url.password) return '';
+      const routes = accountRole === 'ADMIN' ? ['admin.html', 'reception.html', 'front-desk.html'] : ['reception.html'];
+      return routes.some(route => new URL(route, location.href).pathname === url.pathname) ? url.href : '';
+    } catch {
+      return '';
+    }
+  }
+
   async function initialize() {
     try {
       if (!hotelAuth.getCredentials()) {
         byId('payments-access').textContent = t('Sign in with a staff account to manage payments.');
         return;
       }
-      accountRole = hotelAuth.role(await hotelAuth.getAccount());
+      const account = await hotelAuth.getAccount();
+      accountRole = hotelAuth.role(account);
       if (!['ADMIN', 'RECEPTIONIST'].includes(accountRole)) {
         byId('payments-access').textContent = t('Your account does not have access to payments.');
         return;
       }
+      hotelStaff.setAccount(account);
+      const params = new URLSearchParams(location.search);
+      const previousBooking = bookingOrigin(params.get('returnTo'));
       const home = byId('payments-home');
-      home.href = accountRole === 'ADMIN' ? 'admin.html' : 'reception.html';
-      home.textContent = t(accountRole === 'ADMIN' ? 'Administration' : 'Receptionist Panel');
+      home.href = previousBooking || (accountRole === 'ADMIN' ? 'admin.html' : 'reception.html');
+      home.textContent = t(previousBooking ? 'Back to booking' : 'Back to workspace');
       byId('payments-logout').hidden = false;
       byId('payments-workspace').hidden = false;
-      const requested = new URLSearchParams(location.search).get('bookingId');
-      if (requested && /^\d+$/.test(requested) && Number.isSafeInteger(Number(requested)) && Number(requested) > 0) {
-        filter.elements.bookingId.value = requested;
-        filtersFromForm();
-        openBooking(requested);
-      } else {
-        loadPayments();
-      }
+      const requested = hotelStaff.selectedBooking();
+      const filteredBooking = params.has('filterBookingId') ? params.get('filterBookingId') : requested;
+      if (filteredBooking && /^\d+$/.test(filteredBooking)) filter.elements.bookingId.value = filteredBooking;
+      if (['PENDING', 'COMPLETED', 'FAILED'].includes(params.get('state'))) filter.elements.state.value = params.get('state');
+      search = new URLSearchParams([...new FormData(filter)].filter(([, value]) => value !== ''));
+      const savedPage = Number(params.get('page'));
+      loadPayments(Number.isSafeInteger(savedPage) && savedPage >= 0 && savedPage < 10000 ? savedPage : 0);
+      if (requested) openBooking(requested);
     } catch (error) {
       byId('payments-access').textContent = error.message || t('Could not open payments.');
     }

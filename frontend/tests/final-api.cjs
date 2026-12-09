@@ -213,6 +213,6 @@ async function main() {
 }
 
 main().catch(error => {
-  console.error(error);
+  console.error(String(error.stack || error).replace(/Authorization:[^\r\n]*/gi, 'Authorization: [redacted]'));
   process.exitCode = 1;
 });

@@ -1,0 +1,6 @@
+Chromium 158.0.8127.18, real V2 API on 8081 and isolated PostgreSQL 17.
+Application sources at 3310991a72f6af2b811db116e08f52fe7e53429d.
+
+PASS Staff workspace renders in the correct grid and Payments sign-out is pointer-clickable at 1440×900, 1280×720 and 390×844. The mobile menu expands, document width stays within the viewport and there are zero uncaught JavaScript errors.
+PASS In the unchanged checkout code, an intentional reservation after cancellation creates a different booking ID. An explicit URL for the original receipt displays it as cancelled.
+PASS A same-origin checkout or account address is accepted as a guest sign-in return target. Remote and staff-page addresses are rejected.

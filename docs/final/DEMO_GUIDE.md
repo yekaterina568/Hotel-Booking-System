@@ -1,6 +1,6 @@
 # BIS final demonstration
 
-The demo uses Java 26, Docker, PostgreSQL 17, Python 3, and a browser. Run the commands from the repository root. The database listens on port 55426, the API on 8080, and the web interface on 3000. Use a fresh demo database when you need dates relative to a new defense day.
+The V1 demo uses Java 26, Docker, PostgreSQL 17, Python 3, and a browser. Run the commands from the V1 worktree at `bis-final-v1`. Use fresh terminal sessions dedicated to V1 and source only the V1 demo environment below. If you previously sourced another version's preview file, start new terminal sessions so its port and database settings stay out of this launch. The database listens on port 55426, the API on 8080, and the web interface on 3000. Use a fresh demo database when you need dates relative to a new defense day.
 
 ## Start the application
 
@@ -78,7 +78,7 @@ To reuse the same demo database, keep the generated environment file and run `do
 
 ## Backup video script
 
-Recorded demo: `~/Documents/Hotel Booking System BIS Demo/Hotel Booking System - BIS Final Demo.mp4`. It shows the running local application with synthetic records in 2:08. The recording is silent, so use the narration below for the defense.
+The V1 backup video is `~/Documents/Hotel Booking System BIS Demo/Hotel Booking System - BIS Final Demo.mp4`. It shows the running V1 application with synthetic records in 2:08. The recording is silent, so use the narration below for the defense.
 
 | Time | Screen | Narration |
 |---|---|---|

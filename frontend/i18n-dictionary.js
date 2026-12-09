@@ -531,6 +531,7 @@ GUEST_PROFILE_EXISTS|Профиль гостя с этим паспортом у
 A guest profile already exists for this passport. Sign in or ask reception to set up your account.|Профиль гостя с этим паспортом уже существует. Войдите или попросите сотрудника стойки регистрации создать вам логин.
 ROOM_NOT_CLEANED|Перед заселением номер должен быть убран.
 ROOM_UNAVAILABLE|Номер уже занят на эти даты.
+BOOKING_OPERATION_MISMATCH|Этот запрос на бронирование уже использован с другими условиями проживания.
 The room must be cleaned before check-in.|Перед заселением номер должен быть убран.
 INVALID_STAY_DATES|Выберите заезд сегодня или позже и выезд через 1–30 ночей после заезда.
 Choose today or a later arrival and a departure 1 to 30 nights after arrival.|Выберите заезд сегодня или позже и выезд через 1–30 ночей после заезда.
@@ -618,6 +619,7 @@ window.hotelProblemReasons = {
   GUEST_PROFILE_EXISTS: 'A guest profile already exists for this passport. Sign in or ask reception to set up your account.',
   ROOM_NOT_CLEANED: 'The room must be cleaned before check-in.',
   ROOM_UNAVAILABLE: 'The room is already booked for these dates.',
+  BOOKING_OPERATION_MISMATCH: 'This booking request was already used with different stay details.',
   INVALID_STAY_DATES: 'Choose today or a later arrival and a departure 1 to 30 nights after arrival.',
   ROOM_RATE_UNAVAILABLE: 'The room does not have an available nightly rate.',
   BOOKING_RATE_UNCONFIRMED: 'The legacy booking rate needs to be confirmed by an administrator.',

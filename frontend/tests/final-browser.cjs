@@ -15,17 +15,31 @@ const linkedGuest = [process.env.HOTEL_DEMO_GUEST_USERNAME || 'bis-demo-guest', 
 const testSuffix = randomUUID().slice(0, 8);
 const testGuest = ['browser-guest-' + testSuffix, 'DemoBrowser1'];
 const demoHotel = 'River Park Hotel (BIS Demo)';
-const options = { viewport: { width: 1440, height: 960 }, locale: 'en-GB', timezoneId: 'Asia/Almaty' };
+const options = { viewport: { width: 1440, height: 900 }, locale: 'en-GB', timezoneId: 'Asia/Almaty' };
 const dayAfter = (day, days) => new Date(Date.parse(day + 'T00:00:00Z') + days * 86400000).toISOString().slice(0, 10);
 const authorization = user => 'Basic ' + Buffer.from(user.join(':')).toString('base64');
 
-async function signIn(page, user, landing) {
-  await page.goto(site + '/index.html');
+async function submitSignIn(page, user) {
   await page.locator('#loginUsername').fill(user[0]);
   await page.locator('#loginPassword').fill(user[1]);
   await page.locator('#operatorLoginForm button[type="submit"]').click();
-  await page.waitForURL('**/' + landing);
 }
+
+async function signIn(page, user, landing) {
+  const mode = landing === 'guest.html' ? '' : '?mode=staff';
+  await page.goto(site + '/sign-in.html' + mode);
+  await submitSignIn(page, user);
+  await page.waitForURL(url => url.pathname === '/' + landing);
+}
+
+async function openBooking(page, bookingId) {
+  await page.locator('a[href*="section=bookings"]').first().click();
+  const card = page.locator('#guest-stay-list article').filter({ hasText: '#' + bookingId });
+  await card.locator('a[href*="section=booking"], button').first().click();
+  await page.waitForURL(url => url.pathname === '/guest.html' &&
+    url.searchParams.get('bookingId') === String(bookingId));
+}
+
 
 async function setLanguage(page, language) {
   await page.locator('[data-language="' + language + '"]').first().click();
@@ -106,7 +120,7 @@ async function main() {
     const hotel = hotels.find(item => item.name === demoHotel);
     assert.ok(hotel, 'Run docs/final/seed-demo.py first');
 
-    await page.goto(site + '/index.html');
+    await page.goto(site + '/sign-in.html');
     await page.locator('#guestRegisterTab').click();
     const signup = page.locator('#guestAccountRegistration');
     const fill = (name, value) => signup.locator('input[name="' + name + '"]').fill(value);
@@ -128,51 +142,91 @@ async function main() {
     await setLanguage(page, 'en');
     await signup.locator('button[type="submit"]').click();
     await text(page.locator('#authMsg'), /ready|created|registered/i);
-    await signIn(page, testGuest, 'guest.html');
-    await text(page.locator('#guest-heading'), 'Your stays');
     console.log('PASS guest self-registration, EN/RU validation and form values preserved on language switch');
 
-    const search = page.locator('#guest-search');
-    await search.locator('[name=hotelId]').selectOption(String(hotel.hotelId));
     let arrival = dayAfter(today, 12 + (parseInt(testSuffix.slice(0, 4), 16) % 65));
     let departure = dayAfter(arrival, 3);
-    await search.locator('[name=from]').fill(arrival);
-    await search.locator('[name=to]').fill(departure);
-    await setLanguage(page, 'ru');
-    assert.equal(await search.locator('[name=from]').inputValue(), arrival);
     for (let attempt = 0; attempt < 5; attempt++) {
-      const availabilityPromise = page.waitForResponse(response =>
-        response.url().includes('/me/availability?'));
-      await search.locator('button[type="submit"]').click();
-      const availability = await availabilityPromise;
+      const availability = await page.request.get(api + '/public/hotels/' + hotel.hotelId + '/availability?' +
+        new URLSearchParams({ from: arrival, to: departure }));
       assert.equal(availability.status(), 200);
-      const { rooms } = await availability.json();
-      if (rooms.some(room => room.roomNumber === 501)) break;
+      if ((await availability.json()).rooms.some(room => room.roomNumber === 501)) break;
       arrival = dayAfter(arrival, 5);
       departure = dayAfter(arrival, 3);
-      await search.locator('[name=from]').fill(arrival);
-      await search.locator('[name=to]').fill(departure);
     }
-    const available = page.locator('#guest-rooms article').filter({ hasText: /501/ });
+
+    await page.goto(site + '/');
+    const home = page.locator('form[data-date-form]');
+    await home.locator('[name=q]').fill(hotel.name);
+    await home.locator('[name=from]').fill(arrival);
+    await home.locator('[name=to]').fill(departure);
+    await setLanguage(page, 'ru');
+    assert.equal(await home.locator('[name=from]').inputValue(), arrival);
+    await shot(page, 'public-search-ru');
+    await page.getByTestId('home-search').click();
+    await page.waitForURL('**/hotels.html?*');
+    await page.locator('[data-hotel-results]').getByRole('link', { name: hotel.name }).click();
+    await page.waitForURL('**/hotel.html?*');
+    assert.equal(new URL(page.url()).searchParams.get('from'), arrival);
+    await page.goBack();
+    await page.waitForURL('**/hotels.html?*');
+    await page.goForward();
+    await page.waitForURL('**/hotel.html?*');
+    await page.reload();
+    await text(page.locator('[data-hotel-review-list]'), 'A quiet room near the park.');
+    const available = page.getByTestId('room-card').filter({ hasText: /501/ });
     await available.waitFor();
     await shot(page, 'guest-availability-ru');
     await pauseForVideo(page, 19_000);
-    page.once('dialog', confirmation => confirmation.accept());
+    await available.getByTestId('choose-room').click();
+    await page.waitForURL('**/checkout.html?*');
+    const desiredStay = new URL(page.url()).searchParams;
+    assert.equal(desiredStay.get('from'), arrival);
+    assert.equal(desiredStay.get('to'), departure);
+    await page.getByTestId('checkout-next').click();
+    await page.getByTestId('checkout-sign-in').click();
+    await page.waitForURL('**/sign-in.html?*');
+    assert.match(new URL(page.url()).searchParams.get('returnTo'), /checkout\.html/);
+    await submitSignIn(page, testGuest);
+    await page.waitForURL('**/checkout.html?*');
+    const returned = new URL(page.url()).searchParams;
+    for (const [key, expected] of desiredStay) {
+      if (['hotelId', 'roomId', 'from', 'to'].includes(key)) assert.equal(returned.get(key), expected);
+    }
+    if (await page.getByTestId('checkout-next').isVisible()) await page.getByTestId('checkout-next').click();
+    await page.getByTestId('checkout-review').click();
+    await text(page.locator('[data-checkout-summary]'), /300/);
+    await shot(page, 'checkout-review-ru');
+
+    let bookingPosts = 0;
+    const recordBooking = request => {
+      if (request.url().endsWith('/me/bookings') && request.method() === 'POST') bookingPosts++;
+    };
+    page.on('request', recordBooking);
     const createdPromise = page.waitForResponse(response => response.url().endsWith('/me/bookings') &&
       response.request().method() === 'POST');
-    await available.getByRole('button').click();
+    await page.getByTestId('confirm-booking').evaluate(button => {
+      button.click();
+      button.click();
+    });
     const created = await createdPromise;
     assert.equal(created.status(), 201);
-    const { bookingId } = await created.json();
+    const { bookingId, totalPrice } = await created.json();
+    assert.equal(totalPrice, 300);
+    await text(page.getByTestId('booking-confirmation'), '#' + bookingId);
+    assert.equal(bookingPosts, 1);
+    page.off('request', recordBooking);
+    await page.locator('[data-confirmed-booking]').click();
+    await page.waitForURL(url => url.searchParams.get('bookingId') === String(bookingId));
     await page.reload();
     await page.waitForFunction(() => document.documentElement.lang === 'ru');
-    const booking = page.locator('#guest-stay-list article').filter({ hasText: '#' + bookingId });
-    await booking.getByRole('button').click();
+    await text(page.locator('#guest-payment-summary'), /300/);
+    await page.locator('#guest-finance-section summary').click();
     await text(page.locator('#guest-finance'), /300/);
     await text(page.locator('#guest-detail-heading'), /[а-яё]/iu);
     await shot(page, 'guest-booking-ru');
-    await page.locator('#guest-detail [data-close]').click();
     await setLanguage(page, 'en');
+    await page.goto(site + '/guest.html?section=profile');
 
     const profile = page.locator('#guest-profile-form');
     await profile.locator('[name=phoneNum]').fill('123');
@@ -185,6 +239,7 @@ async function main() {
     await profile.getByRole('button').click();
     await text(page.locator('#guest-profile-message'), /[а-яё]/iu);
     await setLanguage(page, 'en');
+    await page.goto(site + '/guest.html?section=password');
     const passForm = page.locator('#guest-password-form');
     await passForm.locator('[name=currentPassword]').fill(testGuest[1]);
     await passForm.locator('[name=newPassword]').fill('DemoBrowser2');
@@ -192,7 +247,7 @@ async function main() {
     await text(page.locator('#guest-password-message'), /changed/i);
     testGuest[1] = 'DemoBrowser2';
     await page.locator('#guest-logout').click();
-    console.log('PASS room search and booking in RU, booking/financial persistence after reload, profile validation in EN/RU and password change');
+    console.log('PASS anonymous hotel and room search, history navigation, sign-in return to checkout, one agreed-price booking, guest detail reload, EN/RU and password change');
 
     await signIn(page, staff, 'reception.html');
     await page.getByRole('region', { name: 'Room reservation timeline' }).waitFor();
@@ -211,6 +266,7 @@ async function main() {
     await payment.getByRole('button').click();
     const pending = page.locator('#payments-rows tr').filter({ hasText: '#' + bookingId });
     await pending.getByRole('button', { name: 'Complete', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Complete', exact: true }).click();
     await text(page.locator('#payment-finance'), /200/);
     await page.reload();
     await text(page.locator('#payments-rows tr').filter({ hasText: '#' + bookingId }), 'Completed');
@@ -236,12 +292,12 @@ async function main() {
     }
     await room.locator('select').selectOption('CLEANING');
     await room.getByRole('button').click();
-    await text(room.locator('p').last(), 'Cleaning');
+    await text(room.locator('.staff-status'), 'Cleaning');
     await setLanguage(page, 'ru');
     assert.match(await page.locator('h1').innerText(), /[а-яё]/iu);
     await room.locator('select').selectOption('CLEANED');
     await room.getByRole('button').click();
-    await text(room.locator('p').last(), /[а-яё]/iu);
+    await text(room.locator('.staff-status'), /[а-яё]/iu);
     await shot(page, 'housekeeping-ru');
     await pauseForVideo(page, 16_000);
     await setLanguage(page, 'en');
@@ -249,12 +305,12 @@ async function main() {
     console.log('PASS housekeeping role routing, filtered inventory, state transitions, RU switch');
 
     await signIn(page, testGuest, 'guest.html');
-    await booking.getByRole('button').click();
+    await openBooking(page, bookingId);
     await text(page.locator('#guest-cancel-preview'), /100/);
-    page.once('dialog', confirmation => confirmation.accept());
-    await page.locator('#guest-cancel-form').getByRole('button').click();
+    await page.locator('#guest-cancel-open').click();
+    await page.locator('#guest-cancel-dialog').waitFor();
+    await page.locator('#guest-cancel-confirm').click();
     await text(page.locator('#guest-detail-message'), /cancelled.*100/i);
-    await page.locator('#guest-detail [data-close]').click();
     await page.goto(site + '/admin.html');
     assert.equal(await page.locator('#adminNav').isVisible(), false);
     await page.evaluate(() => hotelAuth.clearCredentials());
@@ -262,15 +318,13 @@ async function main() {
 
     const completedStay = await completedFixture(page, hotel.hotelId, today);
     await signIn(page, linkedGuest, 'guest.html');
-    const past = page.locator('#guest-stay-list article').filter({ hasText: '#' + completedStay });
-    await past.getByRole('button').click();
+    await openBooking(page, completedStay);
     const reviewForm = page.locator('#guest-review-form');
     await reviewForm.locator('[name=rating]').selectOption('5');
     const comment = 'Synthetic browser review ' + testSuffix + '. A calm <Lobby>.';
     await reviewForm.locator('[name=comment]').fill(comment);
     await reviewForm.getByRole('button').click();
     await text(page.locator('#guest-detail-message'), /moderation/i);
-    await page.locator('#guest-detail [data-close]').click();
     await page.locator('#guest-logout').click();
 
     await signIn(page, admin, 'admin.html');
@@ -351,6 +405,46 @@ async function main() {
     }
     console.log('PASS hotel CRUD, review PENDING → PUBLISHED → HIDDEN, safe text, separate public session and reload');
 
+    const returnContext = await newContext(browser, options);
+    try {
+      const returnPage = await returnContext.newPage();
+      capture(returnPage);
+      const from = dayAfter(today, 5);
+      const to = dayAfter(today, 6);
+      const availability = await returnPage.request.get(api + '/public/hotels/' + hotel.hotelId +
+        '/availability?' + new URLSearchParams({ from, to }));
+      const alternate = (await availability.json()).rooms.find(room => room.roomNumber === 504);
+      assert.ok(alternate);
+      const details = { hotelId: hotel.hotelId, roomId: alternate.roomId, from, to };
+      await returnPage.goto(site + '/checkout.html?' + new URLSearchParams(details));
+      await returnPage.getByTestId('checkout-next').click();
+      await returnPage.locator('[data-checkout-register]').click();
+      await returnPage.waitForURL('**/sign-in.html?*');
+      const form = returnPage.locator('#guestAccountRegistration');
+      const returnUser = ['booking-guest-' + testSuffix, 'DemoReturn1'];
+      for (const [name, value] of Object.entries({
+        username: returnUser[0], password: returnUser[1], firstName: 'Jordan', lastName: 'Return',
+        phoneNum: '7000000912', passportNum: 'BISRET' + testSuffix.toUpperCase()
+      })) {
+        await form.locator('[name=' + name + ']').fill(value);
+      }
+      await form.locator('button[type=submit]').click();
+      await returnPage.waitForURL('**/checkout.html?*');
+      const restored = new URL(returnPage.url()).searchParams;
+      for (const [name, value] of Object.entries(details)) assert.equal(restored.get(name), String(value));
+      await text(returnPage.locator('[data-checkout-guest-dl]'), 'Jordan Return');
+
+      await returnPage.evaluate(() => hotelAuth.clearCredentials());
+      await returnPage.goto(site + '/sign-in.html?' + new URLSearchParams({
+        returnTo: 'https://example.invalid/checkout.html'
+      }));
+      await submitSignIn(returnPage, returnUser);
+      await returnPage.waitForURL(url => url.origin === site && url.pathname === '/guest.html');
+      console.log('PASS checkout registration restores the same selection and sign-in rejects an external return destination');
+    } finally {
+      await returnContext.close();
+    }
+
     if (!movie) {
       const mobile = await newContext(browser, {
         viewport: { width: 390, height: 844 }, locale: 'ru-RU', timezoneId: 'Asia/Almaty',
@@ -386,6 +480,6 @@ async function main() {
 }
 
 main().catch(error => {
-  console.error(error);
+  console.error(String(error.stack || error).replace(/Authorization:[^\r\n]*/gi, 'Authorization: [redacted]'));
   process.exitCode = 1;
 });

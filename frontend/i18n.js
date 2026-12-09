@@ -211,6 +211,20 @@
     window.dispatchEvent(new Event('hotel-language-change'));
   }
 
+  function register(entries) {
+    compile(entries);
+    templates.sort((left, right) => right.specificity - left.specificity);
+    translateTree(document.documentElement);
+  }
+
+  function placeLanguageSwitch() {
+    const dialog = [...document.querySelectorAll('dialog[open]')].at(-1);
+    const visibleSlot = [...document.querySelectorAll('[data-language-slot]')]
+      .find(slot => !slot.closest('[hidden]'));
+    const destination = dialog || visibleSlot || document.body;
+    if (switcher.parentElement !== destination) destination.prepend(switcher);
+  }
+
   switcher.className = 'language-switch';
   switcher.setAttribute('role', 'group');
   switcher.setAttribute('aria-label', 'Language');
@@ -223,7 +237,7 @@
     button.addEventListener('click', () => updateLanguage(code));
     switcher.append(button);
   }
-  document.body.append(switcher);
+  placeLanguageSwitch();
   document.documentElement.lang = language;
 
   document.addEventListener('invalid', event => {
@@ -237,9 +251,8 @@
   });
   translateTree(document.documentElement);
   new MutationObserver(records => {
-    if (records.some(record => record.attributeName === 'open' && record.target.tagName === 'DIALOG')) {
-      const destination = [...document.querySelectorAll('dialog[open]')].at(-1) || document.body;
-      if (switcher.parentElement !== destination) destination.prepend(switcher);
+    if (records.some(record => record.type === 'childList' || ['open', 'hidden'].includes(record.attributeName))) {
+      placeLanguageSwitch();
     }
     for (const record of records) {
       if (record.type === 'childList') record.addedNodes.forEach(translateTree);
@@ -247,8 +260,8 @@
       else translateElement(record.target);
     }
   }).observe(document.documentElement, {
-    childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: [...eligibleAttributes, 'open']
+    childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: [...eligibleAttributes, 'open', 'hidden']
   });
 
-  window.hotelI18n = { t, locale, date, dateRange, number, money, status, error, reason };
+  window.hotelI18n = { t, locale, date, dateRange, number, money, status, error, reason, register };
 })();

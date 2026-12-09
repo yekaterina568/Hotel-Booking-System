@@ -1,0 +1,21 @@
+V2 isolated PostgreSQL verification, 2026-12-07
+Application commit 3310991a72f6af2b811db116e08f52fe7e53429d
+
+PASS v2 landing at 1440×900
+PASS v2 catalog at 1440×900
+PASS v2 hotel-reviews at 1440×900
+PASS v2 checkout at 1440×900
+PASS v2 account at 1440×900
+PASS v2 booking at 1440×900
+PASS v2 reception at 1440×900
+PASS v2 payments at 1440×900
+PASS v2 admin at 1440×900
+PASS v2 housekeeping at 1440×900
+PASS v2 landing-mobile at 390×844
+PASS v2 account-mobile at 390×844
+PASS v2 admin-short at 1280×720
+PASS short desktop Front Desk navigation and administrator sign-out
+PASS no uncaught JavaScript errors during comparison
+PASS 48 served frontend assets match the verified V2 worktree byte for byte.
+PASS V1 returns the original home page from the preserved tag.
+PASS clean V2 preview responds through its separate seeded API.

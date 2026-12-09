@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hotels · Hotel Booking</title>
+  <link rel="stylesheet" href="theme-v2.css">
+  <link rel="stylesheet" href="guest-site.css">
+  <script defer src="runtime-config.js"></script>
+  <script defer src="i18n-dictionary.js"></script>
+  <script defer src="i18n.js"></script>
+  <script defer src="site-translations.js"></script>
+  <script defer src="auth.js"></script>
+  <script defer src="site-shell.js"></script>
+  <script defer src="guest-site.js"></script>
+</head>
+<body class="site-page" data-site-page="catalog">
+  <header data-site-header></header>
+  <main id="main-content" class="site-container site-content">
+    <div class="site-intro">
+      <nav class="site-crumb" aria-label="Breadcrumb"><a href="index.html">Home</a><span aria-hidden="true">/</span><span aria-current="page">Hotels</span></nav>
+      <h1>Find a hotel</h1>
+      <p>Choose a property to see its published reviews and available rooms for your stay.</p>
+    </div>
+    <div class="site-catalog-layout">
+      <aside class="site-panel site-catalog-filters" aria-labelledby="search-hotel-title">
+        <h2 id="search-hotel-title">Search &amp; filters</h2>
+        <form action="hotels.html" method="get" class="site-form site-stacked-form" data-date-form data-catalog-filter>
+          <label class="site-field">Hotel, address or city
+            <input name="q" type="search" maxlength="100" placeholder="Search hotels">
+          </label>
+          <label class="site-field">City
+            <select name="city" data-city-filter><option value="">All cities</option></select>
+          </label>
+          <div class="site-date-pair">
+            <label class="site-field">Check-in <input name="from" type="date"></label>
+            <label class="site-field">Check-out <input name="to" type="date"></label>
+          </div>
+          <p data-date-message class="site-form-message" role="status" hidden></p>
+          <button type="submit" class="site-button primary">Apply filters</button>
+          <a href="hotels.html" class="site-text-link" data-clear-filters>Clear filters</a>
+        </form>
+      </aside>
+      <section aria-labelledby="catalog-results-title">
+        <div class="site-section-heading site-catalog-heading">
+          <h2 id="catalog-results-title">Hotels</h2>
+          <span class="site-count" data-hotel-count role="status"></span>
+        </div>
+        <p class="site-catalog-dates" data-selected-dates hidden></p>
+        <div data-hotel-status class="site-status" role="status">Loading hotels…</div>
+        <div class="site-hotel-grid site-catalog-grid" data-hotel-results data-testid="hotel-results"></div>
+      </section>
+    </div>
+  </main>
+  <footer data-site-footer></footer>
+</body>
+</html>

@@ -5,7 +5,9 @@ import jakarta.validation.constraints.Positive;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.UUID;
 
 public record GuestBookingRequest(@NotNull @Positive Long roomId,
                                   LocalDate arrivalDate, LocalDate departureDate,
-                                  OffsetDateTime expectedArrival, OffsetDateTime expectedDeparture) {}
+                                  OffsetDateTime expectedArrival, OffsetDateTime expectedDeparture,
+                                  UUID operationKey) {}

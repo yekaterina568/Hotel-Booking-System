@@ -1,0 +1,12 @@
+V2 isolated PostgreSQL verification, 2026-12-07
+Application commit 3310991a72f6af2b811db116e08f52fe7e53429d
+
+Chromium 158.0.8127.18
+PASS guest self-registration, EN/RU validation and form values preserved on language switch
+PASS anonymous hotel and room search, history navigation, sign-in return to checkout, one agreed-price booking, guest detail reload, EN/RU and password change
+PASS EN/RU receptionist calendar, payment recording, completion, persisted list and remaining balance
+PASS housekeeping role routing, filtered inventory, state transitions, RU switch
+PASS guest sees the completed partial payment in cancellation preview and cannot open admin
+PASS hotel CRUD, review PENDING → PUBLISHED → HIDDEN, safe text, separate public session and reload
+PASS checkout registration restores the same selection and sign-in rejects an external return destination
+PASS zero uncaught JavaScript errors

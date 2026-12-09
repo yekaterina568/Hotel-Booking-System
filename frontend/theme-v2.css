@@ -1,0 +1,107 @@
+@font-face {
+  font-family: Manrope;
+  src: url("assets/fonts/manrope-latin.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+  unicode-range: U+0000-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20CF, U+2190-2199;
+}
+
+@font-face {
+  font-family: Manrope;
+  src: url("assets/fonts/manrope-cyrillic.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+  unicode-range: U+0400-052F;
+}
+
+@font-face {
+  font-family: Lora;
+  src: url("assets/fonts/lora-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0000-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20CF;
+}
+
+@font-face {
+  font-family: Lora;
+  src: url("assets/fonts/lora-cyrillic.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0400-052F;
+}
+
+:root {
+  --v2-bg: #f7f5f0;
+  --v2-surface: #fff;
+  --v2-ink: #20272d;
+  --v2-muted: #55625b;
+  --v2-primary: #1f5c50;
+  --v2-primary-hover: #18493f;
+  --v2-primary-dark: #123c34;
+  --v2-primary-soft: #e7f0e9;
+  --v2-accent: #c7a36a;
+  --v2-accent-ink: #725024;
+  --v2-border: #dcded4;
+  --v2-error: #922f2d;
+  --v2-error-bg: #f9ece8;
+  --v2-font: Manrope, system-ui, sans-serif;
+  --v2-display: Lora, Georgia, serif;
+  --v2-radius: 14px;
+  --v2-shadow: 0 15px 45px #20362a0b;
+  --v2-focus: #176858;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 3px; }
+button:disabled { cursor: not-allowed; }
+
+.v2-skip {
+  position: fixed;
+  z-index: 99;
+  inset: 12px auto auto 12px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  color: white;
+  background: var(--v2-primary-dark);
+  transform: translateY(calc(-100% - 24px));
+}
+
+.v2-skip:focus { transform: none; }
+
+[data-language-slot] .language-switch,
+.language-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--v2-border);
+  border-radius: 8px;
+  color: var(--v2-primary-dark);
+  background: var(--v2-surface);
+  font: 700 11px/1 var(--v2-font);
+}
+
+[data-language-slot] .language-switch { position: static; margin: 0; }
+.language-switch button {
+  min-width: 32px;
+  min-height: 30px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 5px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.language-switch button[aria-pressed="true"] { color: #fff; background: var(--v2-primary); }
+dialog[open] > .language-switch { position: static; margin: 0 0 10px auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}

@@ -18,7 +18,10 @@ function initManagement() {
     await loadOperationRecords('rooms');
     return creating ? 'Room added.' : 'Room updated.';
   });
-  element('bookingDialog').addEventListener('close', () => { bookingDetailRequest++; });
+  element('bookingDialog').addEventListener('close', () => {
+    bookingDetailRequest++;
+    hotelStaff.setBooking();
+  });
 }
 
 function openRoomEditor(room) {
@@ -64,12 +67,14 @@ async function openBookingDetails(id) {
   const status = element('bookingDialogStatus');
   const content = element('bookingDetailContent');
   const loadId = ++bookingDetailRequest;
+  hotelStaff.setBooking(id);
+  element('admin-booking-payment').href = hotelStaff.paymentLink(id);
   element('bookingDialogHeading').textContent = 'Booking #' + id;
   content.hidden = true;
   const finance = element('admin-booking-finance');
   finance.replaceChildren();
   showFeedback(status, 'Loading booking…');
-  dialog.showModal();
+  if (!dialog.open) dialog.showModal();
   try {
     const detail = await request('/bookings/' + id);
     if (!dialog.open || loadId !== bookingDetailRequest) return;

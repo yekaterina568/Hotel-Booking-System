@@ -2,6 +2,7 @@ package com.hotelbooking.booking.db;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.UUID;
 
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -72,4 +73,10 @@ public class BookingEntity {
 
     @Column(name = "pricing_source", length = 160)
     String pricingSource;
+
+    @Column(name = "guest_operation_key", updatable = false)
+    UUID guestOperationKey;
+
+    @Column(name = "guest_operation_stay", length = 80, updatable = false)
+    String guestOperationStay;
 }

@@ -2,6 +2,7 @@ package com.hotelbooking.account.service;
 
 import com.hotelbooking.account.model.GuestBookingRequest;
 import com.hotelbooking.booking.db.BookingEntity;
+import com.hotelbooking.booking.db.BookingRepository;
 import com.hotelbooking.booking.model.BookingDto;
 import com.hotelbooking.booking.service.AvailabilityService;
 import com.hotelbooking.booking.service.BookingService;
@@ -34,15 +35,18 @@ public class GuestReservationService {
     private final HotelService hotels;
     private final AvailabilityService availability;
     private final BookingService bookings;
+    private final BookingRepository bookingRecords;
     private final ZoneId zone;
 
     public GuestReservationService(GuestAccountService accounts, HotelService hotels,
                                    AvailabilityService availability, BookingService bookings,
+                                   BookingRepository bookingRecords,
                                    @Value("${hotel.reporting-zone}") String zone) {
         this.accounts = accounts;
         this.hotels = hotels;
         this.availability = availability;
         this.bookings = bookings;
+        this.bookingRecords = bookingRecords;
         this.zone = ZoneId.of(zone);
     }
 
@@ -53,8 +57,12 @@ public class GuestReservationService {
 
     public Availability available(String username, Long hotelId, LocalDate from, LocalDate to, RoomType roomType) {
         accounts.currentAccount(username);
-        if (from == null && to == null) return availability(List.of());
+        return publicAvailability(hotelId, from, to, roomType);
+    }
+
+    public Availability publicAvailability(Long hotelId, LocalDate from, LocalDate to, RoomType roomType) {
         if (hotelId != null) hotels.findHotel(hotelId);
+        if (from == null && to == null) return availability(List.of());
         validateDates(from, to);
         var rooms = availability.findAvailableRooms(from.atTime(CHECK_IN).atZone(zone).toOffsetDateTime(),
                 to.atTime(CHECK_OUT).atZone(zone).toOffsetDateTime(), roomType).stream()
@@ -80,6 +88,19 @@ public class GuestReservationService {
         if (to == null && request.expectedDeparture() != null) {
             to = request.expectedDeparture().atZoneSameInstant(zone).toLocalDate();
         }
+        String stay = request.roomId() + ":" + from + ":" + to;
+        if (request.operationKey() != null) {
+            Long guestId = account.getGuest().getGuestId();
+            bookingRecords.lockGuestOperations(guestId);
+            var previous = bookingRecords.findByGuest_GuestIdAndGuestOperationKey(guestId, request.operationKey());
+            if (previous.isPresent()) {
+                if (!stay.equals(previous.get().getGuestOperationStay())) {
+                    throw new ApiProblem(HttpStatus.CONFLICT, "BOOKING_OPERATION_MISMATCH",
+                            "This booking request was already used with different stay details.");
+                }
+                return BookingDto.fromEntity(previous.get());
+            }
+        }
         validateDates(from, to);
         RoomEntity room = new RoomEntity();
         room.setRoomId(request.roomId());
@@ -88,6 +109,10 @@ public class GuestReservationService {
         booking.setRoom(room);
         booking.setExpectedArrival(from.atTime(CHECK_IN).atZone(zone).toOffsetDateTime());
         booking.setExpectedDeparture(to.atTime(CHECK_OUT).atZone(zone).toOffsetDateTime());
+        if (request.operationKey() != null) {
+            booking.setGuestOperationKey(request.operationKey());
+            booking.setGuestOperationStay(stay);
+        }
         return bookings.create(booking);
     }
 

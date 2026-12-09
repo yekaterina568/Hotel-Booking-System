@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Book your stay · Hotel Booking</title>
+  <link rel="stylesheet" href="theme-v2.css">
+  <link rel="stylesheet" href="guest-site.css">
+  <script defer src="runtime-config.js"></script>
+  <script defer src="i18n-dictionary.js"></script>
+  <script defer src="i18n.js"></script>
+  <script defer src="site-translations.js"></script>
+  <script defer src="auth.js"></script>
+  <script defer src="site-shell.js"></script>
+  <script defer src="checkout.js"></script>
+</head>
+<body class="site-page" data-site-page="checkout">
+  <header data-site-header></header>
+  <main id="main-content" class="site-container site-content">
+    <nav class="site-crumb" aria-label="Breadcrumb"><a href="hotels.html">Hotels</a><span aria-hidden="true">/</span><a href="hotels.html" data-checkout-hotel-link>Choose a room</a><span aria-hidden="true">/</span><span aria-current="page">Booking</span></nav>
+    <div class="site-intro"><h1>Book your stay</h1></div>
+    <div class="site-status" data-checkout-status role="status">Checking your selection…</div>
+    <div class="site-checkout-layout" data-checkout-layout hidden>
+      <div>
+        <ol class="site-progress" aria-label="Booking steps">
+          <li data-progress="1"><span aria-hidden="true">1</span> Room and dates</li>
+          <li data-progress="2"><span aria-hidden="true">2</span> Guest details</li>
+          <li data-progress="3"><span aria-hidden="true">3</span> Review and confirm</li>
+        </ol>
+        <section class="site-panel site-checkout-step" data-checkout-step="1">
+          <h2 tabindex="-1">Make sure the stay fits</h2>
+          <p>Review the room and travel dates before continuing.</p>
+          <div data-selection-preview></div>
+          <div class="site-action-row">
+            <button type="button" class="site-button primary" data-checkout-next="2" data-testid="checkout-next">Continue to guest details <span aria-hidden="true">→</span></button>
+            <a class="site-text-link" href="hotels.html" data-checkout-hotel-link>Change room or dates</a>
+          </div>
+        </section>
+        <section class="site-panel site-checkout-step" data-checkout-step="2" hidden>
+          <h2 tabindex="-1">Who is staying?</h2>
+          <div data-checkout-profile-state role="status"></div>
+          <div data-checkout-sign-in hidden>
+            <p>Use your guest account to keep your booking and payment history together.</p>
+            <div class="site-action-row">
+              <a class="site-button primary" href="sign-in.html" data-checkout-login data-testid="checkout-sign-in">Sign in</a>
+              <a class="site-button secondary" href="sign-in.html" data-checkout-register>Create guest account</a>
+            </div>
+          </div>
+          <div data-checkout-profile hidden>
+            <p>We will use the details from your guest account.</p>
+            <div data-checkout-guest-dl></div>
+            <div class="site-action-row">
+              <button type="button" class="site-button primary" data-checkout-next="3" data-testid="checkout-review">Continue to review <span aria-hidden="true">→</span></button>
+              <button type="button" class="site-button text" data-checkout-next="1">Back</button>
+            </div>
+          </div>
+        </section>
+        <section class="site-panel site-checkout-step" data-checkout-step="3" hidden>
+          <h2 tabindex="-1">Review and confirm</h2>
+          <p>Check the hotel, room, dates and estimated total. The confirmation will show the agreed price for this stay.</p>
+          <div data-checkout-terms></div>
+          <p>Hotel staff record payments. Your confirmed booking will show the balance in your account.</p>
+          <form data-checkout-submit>
+            <div class="site-action-row">
+              <button type="submit" class="site-button primary" data-testid="confirm-booking"><span data-confirm-label>Confirm booking</span> <span aria-hidden="true">→</span></button>
+              <button type="button" class="site-button text" data-checkout-next="2">Back</button>
+            </div>
+            <p data-checkout-error class="site-form-message" role="alert" hidden></p>
+          </form>
+        </section>
+      </div>
+      <aside class="site-panel site-checkout-summary" aria-labelledby="checkout-summary-title">
+        <h2 id="checkout-summary-title">Stay summary</h2>
+        <div data-checkout-summary></div>
+        <p class="site-fine-print">Prices shown here are estimates until the booking is confirmed.</p>
+      </aside>
+    </div>
+    <section class="site-panel site-success" data-checkout-success data-testid="booking-confirmation" hidden>
+      <span class="site-success-mark" aria-hidden="true">✓</span>
+      <h2 tabindex="-1">Booking confirmed</h2>
+      <p data-confirmed-reference></p>
+      <dl class="site-definition" data-confirmed-details></dl>
+      <div class="site-action-row">
+        <a class="site-button primary" href="guest.html?section=bookings" data-confirmed-booking>View booking details <span aria-hidden="true">→</span></a>
+        <a class="site-button secondary" href="guest.html?section=bookings">My bookings</a>
+      </div>
+    </section>
+  </main>
+  <footer data-site-footer></footer>
+</body>
+</html>
